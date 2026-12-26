@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: krikbuzz-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: krikbuzz_dev_password
+      POSTGRES_DB: krikbuzz_live
+    ports:
+      - "5432:5432"
+    volumes:
+      - krikbuzz_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d krikbuzz_live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: krikbuzz-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://postgres:krikbuzz_dev_password@postgres:5432/krikbuzz_live?schema=public
+      JWT_SECRET: local-docker-jwt-secret-replace-in-prod
+      ALLOWED_ORIGINS: http://localhost:3000
+      SIMULATOR_ENABLED: "true"
+      SIMULATOR_INTERVAL_MS: "2000"
+      SIMULATOR_MODE: realistic
+      SIMULATOR_OVERS_PER_INNINGS: "20"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+    ports:
+      - "4000:4000"
+
+volumes:
+  krikbuzz_pgdata:

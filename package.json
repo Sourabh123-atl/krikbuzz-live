@@ -1,0 +1,25 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev --workspace=@krikbuzz/api\" \"npm run dev --workspace=@krikbuzz/web\"",
+    "build": "npm run build --workspace=@krikbuzz/shared && npm run build --workspace=@krikbuzz/api && npm run build --workspace=@krikbuzz/web",
+    "test": "npm test --workspace=@krikbuzz/shared && npm test --workspace=@krikbuzz/api",
+    "db:generate": "npm run db:generate --workspace=@krikbuzz/api",
+    "db:migrate": "npm run db:migrate --workspace=@krikbuzz/api",
+    "db:seed": "npm run db:seed --workspace=@krikbuzz/api",
+    "lint": "npm run lint --workspace=@krikbuzz/api && npm run lint --workspace=@krikbuzz/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

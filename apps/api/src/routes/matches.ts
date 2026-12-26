@@ -1,0 +1,431 @@
+import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import {
+  askMatchSchema,
+  createChatSchema,
+  sanitizeUserText,
+  type PredictionOption,
+} from '@krikbuzz/shared';
+import { prisma } from '../db/prisma.js';
+import {
+  attachAuthUser,
+  requireAuth,
+  type AuthenticatedRequest,
+} from '../middleware/auth.js';
+import {
+  buildMatchSnapshot,
+  listMatches,
+  mapBallEventToDTO,
+} from '../services/snapshotService.js';
+import { askMatchAssistant, moderateChatContent } from '../services/aiService.js';
+import { realtimeBus } from '../services/realtimeBus.js';
+
+export const matchesRouter = Router();
+
+const chatLimiter = rateLimit({
+  windowMs: 15 * 1000,
+  max: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'You are sending messages too fast. Please wait a few seconds.',
+    },
+  },
+});
+
+const askLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'AI assistant rate limit reached. Please wait a moment.',
+    },
+  },
+});
+
+matchesRouter.get('/', async (_req, res, next) => {
+  try {
+    const matches = await listMatches();
+    res.json({ matches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.get('/:matchId', attachAuthUser, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const matchId = String(req.params.matchId);
+    const snapshot = await buildMatchSnapshot(matchId, req.authUser?.id);
+    if (!snapshot) {
+      const match = await prisma.match.findUnique({
+        where: { id: matchId },
+        include: { homeTeam: true, awayTeam: true },
+      });
+      if (!match) {
+        res.status(404).json({
+          error: { code: 'NOT_FOUND', message: `Match "${matchId}" was not found.` },
+        });
+        return;
+      }
+      res.json({
+        match: {
+          matchId: match.id,
+          title: match.title,
+          venue: match.venue,
+          format: match.format,
+          oversPerInnings: match.oversPerInnings,
+          status: match.status,
+          cycleId: '',
+          cycleNumber: 0,
+          latestSequence: 0,
+          resultText: null,
+          winnerTeamId: null,
+          homeTeam: match.homeTeam,
+          awayTeam: match.awayTeam,
+          currentInningsNumber: 1,
+          innings: [],
+          recentBalls: [],
+          lastSixDeliveries: [],
+          openWindows: [],
+          serverTs: Date.now(),
+        },
+      });
+      return;
+    }
+
+    res.json({ match: snapshot });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.get('/:matchId/balls', async (req, res, next) => {
+  try {
+    const matchId = String(req.params.matchId);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 30)));
+    const beforeSeq = req.query.before ? Number(req.query.before) : undefined;
+    const cycleId = typeof req.query.cycleId === 'string' ? req.query.cycleId : undefined;
+
+    const match = await prisma.match.findUnique({ where: { id: matchId } });
+    if (!match) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Match not found.' } });
+      return;
+    }
+
+    const where: Record<string, unknown> = { matchId };
+    if (cycleId) {
+      where.cycleId = cycleId;
+    } else if (match.activeCycleId) {
+      where.cycleId = match.activeCycleId;
+    }
+    if (beforeSeq && Number.isFinite(beforeSeq)) {
+      where.sequence = { lt: beforeSeq };
+    }
+
+    const rows = await prisma.ballEvent.findMany({
+      where,
+      orderBy: { sequence: 'desc' },
+      take: limit + 1,
+    });
+
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit).map(mapBallEventToDTO);
+    const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].sequence : null;
+
+    res.json({
+      balls: items,
+      hasMore,
+      nextCursor,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.get('/:matchId/events', attachAuthUser, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const matchId = String(req.params.matchId);
+    const afterRaw = req.query.after;
+    const after = afterRaw !== undefined ? Number(afterRaw) : 0;
+
+    if (!Number.isFinite(after) || after < 0) {
+      res.status(400).json({
+        error: { code: 'VALIDATION_ERROR', message: 'Query parameter "after" must be a non-negative integer.' },
+      });
+      return;
+    }
+
+    const match = await prisma.match.findUnique({ where: { id: matchId } });
+    if (!match) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Match not found.' } });
+      return;
+    }
+
+    const events = await prisma.ballEvent.findMany({
+      where: {
+        matchId,
+        sequence: { gt: after },
+      },
+      orderBy: { sequence: 'asc' },
+      take: 250,
+    });
+
+    const needsSnapshot = events.length >= 250 || after === 0;
+    const snapshot = needsSnapshot
+      ? await buildMatchSnapshot(matchId, req.authUser?.id)
+      : null;
+
+    res.json({
+      events: events.map(mapBallEventToDTO),
+      latestSequence: match.latestSequence,
+      snapshot,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.get('/:matchId/predictions', attachAuthUser, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const matchId = String(req.params.matchId);
+    const match = await prisma.match.findUnique({ where: { id: matchId } });
+    if (!match || !match.activeCycleId) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Active match cycle not found.' } });
+      return;
+    }
+
+    const windows = await prisma.predictionWindow.findMany({
+      where: { matchId, cycleId: match.activeCycleId },
+      orderBy: { createdAt: 'desc' },
+      take: 18,
+      include: req.authUser
+        ? { predictions: { where: { userId: req.authUser.id }, take: 1 } }
+        : undefined,
+    });
+
+    const history = req.authUser
+      ? await prisma.prediction.findMany({
+          where: {
+            userId: req.authUser.id,
+            window: { matchId },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 25,
+          include: {
+            window: {
+              select: { title: true, kind: true, winningOption: true },
+            },
+          },
+        })
+      : [];
+
+    res.json({
+      windows: windows.map((w) => {
+        const pick =
+          'predictions' in w && Array.isArray(w.predictions) && w.predictions.length > 0
+            ? w.predictions[0]
+            : null;
+        return {
+          id: w.id,
+          matchId: w.matchId,
+          cycleId: w.cycleId,
+          cycleNumber: w.cycleNumber,
+          kind: w.kind,
+          title: w.title,
+          description: w.description,
+          targetInnings: w.targetInnings,
+          targetSequence: w.targetSequence,
+          targetOver: w.targetOver,
+          lockAtSequence: w.lockAtSequence,
+          lockAtOver: w.lockAtOver,
+          status: w.status,
+          winningOption: w.winningOption,
+          options: w.optionsJson as unknown as PredictionOption[],
+          userPick: pick
+            ? {
+                id: pick.id,
+                selectedOption: pick.selectedOption,
+                pointsAwarded: pick.pointsAwarded,
+                status: pick.status,
+                createdAt: pick.createdAt.toISOString(),
+              }
+            : null,
+          createdAt: w.createdAt.toISOString(),
+        };
+      }),
+      history: history.map((h) => ({
+        id: h.id,
+        windowId: h.windowId,
+        windowTitle: h.window.title,
+        kind: h.window.kind,
+        selectedOption: h.selectedOption,
+        winningOption: h.window.winningOption,
+        pointsAwarded: h.pointsAwarded,
+        status: h.status,
+        createdAt: h.createdAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.get('/:matchId/chat', async (req, res, next) => {
+  try {
+    const matchId = String(req.params.matchId);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 50)));
+
+    const rows = await prisma.chatMessage.findMany({
+      where: { matchId },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+
+    res.json({
+      messages: rows.reverse().map((m) => ({
+        id: m.id,
+        matchId: m.matchId,
+        userId: m.userId,
+        username: m.username,
+        displayName: m.displayName,
+        content: m.content,
+        moderated: m.moderated,
+        createdAt: m.createdAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.post(
+  '/:matchId/chat',
+  attachAuthUser,
+  requireAuth,
+  chatLimiter,
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const matchId = String(req.params.matchId);
+      const parsed = createChatSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: parsed.error.issues[0]?.message ?? 'Invalid chat message.',
+            details: parsed.error.flatten(),
+          },
+        });
+        return;
+      }
+
+      const match = await prisma.match.findUnique({ where: { id: matchId } });
+      if (!match) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Match not found.' } });
+        return;
+      }
+
+      const cleanContent = sanitizeUserText(parsed.data.content);
+      if (!cleanContent) {
+        res.status(400).json({
+          error: { code: 'VALIDATION_ERROR', message: 'Message cannot be empty.' },
+        });
+        return;
+      }
+
+      // Check idempotency key first to avoid duplicate sends on reconnect
+      const existing = await prisma.chatMessage.findUnique({
+        where: { idempotencyKey: parsed.data.idempotencyKey },
+      });
+      if (existing) {
+        res.status(200).json({
+          message: {
+            id: existing.id,
+            matchId: existing.matchId,
+            userId: existing.userId,
+            username: existing.username,
+            displayName: existing.displayName,
+            content: existing.content,
+            moderated: existing.moderated,
+            createdAt: existing.createdAt.toISOString(),
+          },
+          deduplicated: true,
+        });
+        return;
+      }
+
+      const moderation = await moderateChatContent(cleanContent);
+      if (!moderation.allowed) {
+        res.status(422).json({
+          error: {
+            code: 'MODERATION_BLOCKED',
+            message: moderation.reason ?? 'Message blocked by moderation.',
+          },
+        });
+        return;
+      }
+
+      const user = req.authUser!;
+      const created = await prisma.chatMessage.create({
+        data: {
+          matchId,
+          userId: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          content: cleanContent,
+          moderated: moderation.method === 'ai',
+          idempotencyKey: parsed.data.idempotencyKey,
+        },
+      });
+
+      const dto = {
+        id: created.id,
+        matchId: created.matchId,
+        userId: created.userId,
+        username: created.username,
+        displayName: created.displayName,
+        content: created.content,
+        moderated: created.moderated,
+        createdAt: created.createdAt.toISOString(),
+      };
+
+      realtimeBus.emitChatMessage(dto);
+
+      res.status(201).json({ message: dto, deduplicated: false });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+matchesRouter.post('/:matchId/ask', askLimiter, async (req, res, next) => {
+  try {
+    const matchId = String(req.params.matchId);
+    const parsed = askMatchSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: parsed.error.issues[0]?.message ?? 'Invalid question.',
+          details: parsed.error.flatten(),
+        },
+      });
+      return;
+    }
+
+    const snapshot = await buildMatchSnapshot(matchId);
+    if (!snapshot) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Match snapshot unavailable.' } });
+      return;
+    }
+
+    const result = await askMatchAssistant(parsed.data.question, snapshot);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});

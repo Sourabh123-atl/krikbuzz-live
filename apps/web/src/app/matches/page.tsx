@@ -1,0 +1,189 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import type { MatchListItemDTO } from '@krikbuzz/shared';
+import { Activity, ArrowRight, MapPin, Radio } from 'lucide-react';
+import { Navbar } from '@/components/Navbar';
+import { api } from '@/lib/api';
+
+export default function MatchesPage() {
+  const [matches, setMatches] = useState<MatchListItemDTO[]>([]);
+  const [filter, setFilter] = useState<'ALL' | 'LIVE' | 'UPCOMING' | 'COMPLETED'>('ALL');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const load = () => {
+      api
+        .listMatches()
+        .then((res) => {
+          if (active) setMatches(res.matches);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+    load();
+    const timer = window.setInterval(load, 4000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const featured = matches.find((m) => m.id === 'demo') ?? matches[0];
+  const filtered = matches.filter((m) => (filter === 'ALL' ? true : m.status === filter));
+
+  return (
+    <div className="min-h-dvh pb-20 md:pb-10">
+      <Navbar />
+
+      <main id="main-content" className="mx-auto max-w-7xl px-3 pt-6 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-display text-2xl font-extrabold text-slate-900">
+              Featured Broadcast &amp; Match Center
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Always-live autonomous simulator on Match ID <code className="font-mono font-bold text-electric-700">demo</code>
+            </p>
+          </div>
+        </div>
+
+        {/* Featured Broadcast Card */}
+        {featured && (
+          <section
+            aria-label="Featured Live Broadcast"
+            className="mt-5 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b1b3a] via-[#152d5e] to-[#1e1b4b] p-5 text-white shadow-xl sm:p-7"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
+                <Radio className="h-3.5 w-3.5 animate-live-dot" aria-hidden="true" />
+                {featured.status} · {featured.format}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs text-slate-300">
+                <MapPin className="h-3.5 w-3.5 text-limeaccent-400" aria-hidden="true" />
+                {featured.venue}
+              </span>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-12 md:items-center">
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:col-span-4">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  {featured.homeTeam.name}
+                </div>
+                <div className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
+                  {featured.homeScoreText}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:col-span-4">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  {featured.awayTeam.name}
+                </div>
+                <div className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
+                  {featured.awayScoreText}
+                </div>
+              </div>
+              <div className="flex flex-col justify-between gap-3 md:col-span-4 md:items-end">
+                <p className="text-sm font-semibold text-limeaccent-400 md:text-right">
+                  {featured.statusNote}
+                </p>
+                <Link
+                  href={`/matches/${featured.id}`}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-electric-500 to-vivid-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg transition hover:brightness-110"
+                >
+                  <span>Open Live Match Centre</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Filter Pills */}
+        <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-bold text-slate-900">All Matches</h2>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter matches">
+            {(['ALL', 'LIVE', 'UPCOMING', 'COMPLETED'] as const).map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setFilter(status)}
+                className={`min-h-[36px] rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                  filter === status
+                    ? 'bg-electric-600 text-white'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {status === 'ALL' ? 'All' : status[0] + status.slice(1).toLowerCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Match Cards Grid */}
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {loading ? (
+            <div className="h-44 animate-pulse rounded-3xl bg-slate-200/80" />
+          ) : filtered.length === 0 ? (
+            <div className="col-span-full rounded-3xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              No matches in this filter right now.
+            </div>
+          ) : (
+            filtered.map((m) => (
+              <article
+                key={m.id}
+                className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-electric-300 hover:shadow-md"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-slate-500">{m.title}</span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase ${
+                        m.status === 'LIVE'
+                          ? 'bg-rose-100 text-rose-700'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      <Activity className="h-3 w-3" aria-hidden="true" />
+                      {m.status}
+                    </span>
+                  </div>
+
+                  <div className="mt-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">{m.homeTeam.name}</span>
+                      <span className="font-display text-sm font-extrabold text-slate-900 tabular-nums">
+                        {m.homeScoreText}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">{m.awayTeam.name}</span>
+                      <span className="font-display text-sm font-extrabold text-slate-900 tabular-nums">
+                        {m.awayScoreText}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <span className="truncate text-xs font-medium text-electric-700">
+                    {m.statusNote}
+                  </span>
+                  <Link
+                    href={m.id === 'demo' ? '/' : `/matches/${m.id}`}
+                    className="shrink-0 rounded-xl bg-electric-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-electric-700"
+                  >
+                    Watch
+                  </Link>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

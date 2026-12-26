@@ -1,0 +1,140 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --kb-canvas: #f6f8fc;
+  --kb-surface: #ffffff;
+  --kb-electric: #2563eb;
+  --kb-purple: #7c3aed;
+  --kb-lime: #84cc16;
+  --kb-navy: #0b1b3a;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--kb-canvas);
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.08), transparent 36%),
+    radial-gradient(circle at 88% 4%, rgba(124, 58, 237, 0.07), transparent 34%),
+    radial-gradient(circle at 50% 100%, rgba(132, 204, 22, 0.05), transparent 40%);
+  color: #0f172a;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessible focus ring using :focus-visible */
+:where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2.5px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* Tasteful broadcast animations — strictly opt-in when motion is not reduced */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes kb-ball-pop {
+    0% {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.92);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes kb-boundary-flash {
+    0% {
+      box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35);
+    }
+    70% {
+      box-shadow: 0 0 0 12px rgba(37, 99, 235, 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+    }
+  }
+
+  @keyframes kb-six-flash {
+    0% {
+      box-shadow: 0 0 0 0 rgba(132, 204, 22, 0.45);
+    }
+    70% {
+      box-shadow: 0 0 0 14px rgba(132, 204, 22, 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(132, 204, 22, 0);
+    }
+  }
+
+  @keyframes kb-wicket-flash {
+    0% {
+      box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45);
+    }
+    70% {
+      box-shadow: 0 0 0 14px rgba(225, 29, 72, 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(225, 29, 72, 0);
+    }
+  }
+
+  @keyframes kb-live-pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(1.25);
+    }
+  }
+
+  .animate-ball-pop {
+    animation: kb-ball-pop 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-boundary-ring {
+    animation: kb-boundary-flash 0.9s ease-out 1;
+  }
+
+  .animate-six-ring {
+    animation: kb-six-flash 1s ease-out 1;
+  }
+
+  .animate-wicket-ring {
+    animation: kb-wicket-flash 1s ease-out 1;
+  }
+
+  .animate-live-dot {
+    animation: kb-live-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+/* Hide scrollbars cleanly for horizontal tab scrollers while preserving scrollability */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
