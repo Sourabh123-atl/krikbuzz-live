@@ -32,3 +32,9 @@ apps/api/prisma/generated/
 playwright-report/
 test-results/
 coverage/
+.neon
+
+.vercel
+
+.vercel
+.env*

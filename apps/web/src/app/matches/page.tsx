@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { MatchListItemDTO } from '@krikbuzz/shared';
 import { Activity, ArrowRight, MapPin, Radio } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
+import { TeamCrest } from '@/components/CricketVisuals';
 import { api } from '@/lib/api';
 
 export default function MatchesPage() {
@@ -70,20 +71,34 @@ export default function MatchesPage() {
             </div>
 
             <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-12 md:items-center">
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:col-span-4">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  {featured.homeTeam.name}
-                </div>
-                <div className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
-                  {featured.homeScoreText}
+              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 md:col-span-4">
+                <TeamCrest
+                  shortName={featured.homeTeam.shortName}
+                  primaryColor={featured.homeTeam.primaryColor}
+                  secondaryColor={featured.homeTeam.secondaryColor}
+                />
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    {featured.homeTeam.name}
+                  </div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
+                    {featured.homeScoreText}
+                  </div>
                 </div>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:col-span-4">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  {featured.awayTeam.name}
-                </div>
-                <div className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
-                  {featured.awayScoreText}
+              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 md:col-span-4">
+                <TeamCrest
+                  shortName={featured.awayTeam.shortName}
+                  primaryColor={featured.awayTeam.primaryColor}
+                  secondaryColor={featured.awayTeam.secondaryColor}
+                />
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    {featured.awayTeam.name}
+                  </div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
+                    {featured.awayScoreText}
+                  </div>
                 </div>
               </div>
               <div className="flex flex-col justify-between gap-3 md:col-span-4 md:items-end">
@@ -154,13 +169,29 @@ export default function MatchesPage() {
 
                   <div className="mt-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-900">{m.homeTeam.name}</span>
+                      <div className="flex items-center gap-2">
+                        <TeamCrest
+                          shortName={m.homeTeam.shortName}
+                          primaryColor={m.homeTeam.primaryColor}
+                          secondaryColor={m.homeTeam.secondaryColor}
+                          size="sm"
+                        />
+                        <span className="font-bold text-slate-900">{m.homeTeam.name}</span>
+                      </div>
                       <span className="font-display text-sm font-extrabold text-slate-900 tabular-nums">
                         {m.homeScoreText}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-900">{m.awayTeam.name}</span>
+                      <div className="flex items-center gap-2">
+                        <TeamCrest
+                          shortName={m.awayTeam.shortName}
+                          primaryColor={m.awayTeam.primaryColor}
+                          secondaryColor={m.awayTeam.secondaryColor}
+                          size="sm"
+                        />
+                        <span className="font-bold text-slate-900">{m.awayTeam.name}</span>
+                      </div>
                       <span className="font-display text-sm font-extrabold text-slate-900 tabular-nums">
                         {m.awayScoreText}
                       </span>

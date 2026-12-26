@@ -8,6 +8,7 @@ import {
   type MatchSnapshotDTO,
 } from '@krikbuzz/shared';
 import { BarChart3, ClipboardList, History, Loader2, Radio } from 'lucide-react';
+import { ManhattanChart, PitchVisualizer } from './CricketVisuals';
 
 interface CommentaryFeedProps {
   snapshot: MatchSnapshotDTO;
@@ -26,9 +27,9 @@ function getCardHighlight(ball: BallEventDTO): string {
   if (ball.eventType === 'MATCH_COMPLETE') {
     return 'border-limeaccent-500/40 bg-limeaccent-100/60';
   }
-  if (ball.isWicket) return 'border-rose-200 bg-rose-50/80';
-  if (ball.isSix) return 'border-limeaccent-500/40 bg-limeaccent-100/50';
-  if (ball.isBoundary) return 'border-electric-200 bg-electric-50/75';
+  if (ball.isWicket) return 'border-rose-200 bg-rose-50/85';
+  if (ball.isSix) return 'border-limeaccent-500/50 bg-limeaccent-100/55';
+  if (ball.isBoundary) return 'border-electric-200 bg-electric-50/80';
   if (ball.extraType !== 'NONE') return 'border-vivid-200 bg-vivid-50/50';
   return 'border-slate-200/80 bg-white';
 }
@@ -76,6 +77,7 @@ export function CommentaryFeed({
   const boundaryCount = balls.filter((b) => b.eventType === 'BALL' && b.isBoundary).length;
   const sixCount = balls.filter((b) => b.eventType === 'BALL' && b.isSix).length;
   const wicketCount = balls.filter((b) => b.eventType === 'BALL' && b.isWicket).length;
+  const latestBall = balls[0] ?? null;
 
   return (
     <section
@@ -146,7 +148,7 @@ export function CommentaryFeed({
             }`}
           >
             <BarChart3 className="h-4 w-4" aria-hidden="true" />
-            <span>Match Stats</span>
+            <span>Analytics &amp; Radar</span>
             {activeTab === 'stats' && (
               <span
                 aria-hidden="true"
@@ -169,86 +171,105 @@ export function CommentaryFeed({
           aria-labelledby="tab-commentary"
           hidden={activeTab !== 'commentary'}
         >
+          {/* Compact Live Ground Radar Banner at top of commentary */}
+          <div className="mb-4">
+            <PitchVisualizer latestBall={latestBall} activeInnings={activeInnings} />
+          </div>
+
           <div className="space-y-2.5">
             {balls.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">
                 Waiting for the opening delivery from the simulator…
               </div>
             ) : (
-              balls.map((ball, index) => (
-                <article
-                  key={ball.sequence}
-                  className={`rounded-2xl border p-3.5 transition ${getCardHighlight(ball)} ${
-                    index === 0 ? 'animate-ball-pop' : ''
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={`mt-0.5 inline-flex h-8 min-w-[34px] shrink-0 items-center justify-center rounded-xl px-1.5 text-xs font-bold tabular-nums ${getPillClass(
-                        ball
-                      )}`}
-                    >
-                      {ball.eventType === 'BALL'
-                        ? formatBallBadge({
-                            runsOffBat: ball.runsOffBat,
-                            extraRuns: ball.extraRuns,
-                            extraType: ball.extraType,
-                            isWicket: ball.isWicket,
-                          })
-                        : ball.eventType === 'INNINGS_CHANGE'
-                          ? 'INN'
-                          : ball.eventType === 'MATCH_COMPLETE'
-                            ? 'WIN'
-                            : 'NEW'}
-                    </span>
+              balls.map((ball, index) => {
+                const isOverComplete =
+                  ball.eventType === 'BALL' &&
+                  ball.extraType === 'NONE' &&
+                  ball.ballInOver === 6;
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-1.5 font-bold text-slate-800">
-                          <span className="tabular-nums text-electric-700">
-                            {ball.overLabel} ov
-                          </span>
-                          {ball.bowlerName && ball.strikerName && (
-                            <>
-                              <span className="text-slate-400">·</span>
-                              <span>
-                                {ball.bowlerName} to {ball.strikerName}
-                              </span>
-                            </>
-                          )}
-                          {ball.isWicket && (
-                            <span className="rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
-                              WICKET
-                            </span>
-                          )}
-                          {ball.isSix && (
-                            <span className="rounded-md bg-limeaccent-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-slate-950">
-                              SIX
-                            </span>
-                          )}
-                          {ball.isBoundary && (
-                            <span className="rounded-md bg-electric-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
-                              FOUR
-                            </span>
-                          )}
-                          {ball.extraType !== 'NONE' && (
-                            <span className="rounded-md bg-vivid-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
-                              {ball.extraType === 'WIDE' ? 'WIDE' : 'NO BALL'}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
-                          {ball.scoreSummary}
-                        </span>
+                return (
+                  <React.Fragment key={ball.sequence}>
+                    {isOverComplete && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-electric-600 to-vivid-600 px-4 py-2 text-xs font-bold text-white shadow-sm">
+                        <span>END OF OVER {ball.overNumber}</span>
+                        <span className="tabular-nums">{ball.scoreSummary}</span>
                       </div>
+                    )}
+                    <article
+                      className={`rounded-2xl border p-3.5 transition ${getCardHighlight(ball)} ${
+                        index === 0 ? 'animate-ball-pop' : ''
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <span
+                          className={`mt-0.5 inline-flex h-8 min-w-[34px] shrink-0 items-center justify-center rounded-xl px-1.5 text-xs font-bold tabular-nums ${getPillClass(
+                            ball
+                          )}`}
+                        >
+                          {ball.eventType === 'BALL'
+                            ? formatBallBadge({
+                                runsOffBat: ball.runsOffBat,
+                                extraRuns: ball.extraRuns,
+                                extraType: ball.extraType,
+                                isWicket: ball.isWicket,
+                              })
+                            : ball.eventType === 'INNINGS_CHANGE'
+                              ? 'INN'
+                              : ball.eventType === 'MATCH_COMPLETE'
+                                ? 'WIN'
+                                : 'NEW'}
+                        </span>
 
-                      <p className="mt-1 text-sm leading-relaxed text-slate-700">
-                        {ball.commentary}
-                      </p>
-                    </div>
-                  </div>
-                </article>
-              ))
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-1.5 font-bold text-slate-800">
+                              <span className="tabular-nums text-electric-700">
+                                {ball.overLabel} ov
+                              </span>
+                              {ball.bowlerName && ball.strikerName && (
+                                <>
+                                  <span className="text-slate-400">·</span>
+                                  <span>
+                                    {ball.bowlerName} to {ball.strikerName}
+                                  </span>
+                                </>
+                              )}
+                              {ball.isWicket && (
+                                <span className="rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                                  WICKET
+                                </span>
+                              )}
+                              {ball.isSix && (
+                                <span className="rounded-md bg-limeaccent-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-slate-950">
+                                  SIX
+                                </span>
+                              )}
+                              {ball.isBoundary && (
+                                <span className="rounded-md bg-electric-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                                  FOUR
+                                </span>
+                              )}
+                              {ball.extraType !== 'NONE' && (
+                                <span className="rounded-md bg-vivid-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                                  {ball.extraType === 'WIDE' ? 'WIDE' : 'NO BALL'}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                              {ball.scoreSummary}
+                            </span>
+                          </div>
+
+                          <p className="mt-1 text-sm leading-relaxed text-slate-700">
+                            {ball.commentary}
+                          </p>
+                        </div>
+                      </div>
+                    </article>
+                  </React.Fragment>
+                );
+              })
             )}
           </div>
 
@@ -411,11 +432,12 @@ export function CommentaryFeed({
           </div>
         </div>
 
-        {/* Match Stats Panel */}
+        {/* Analytics & Manhattan Chart Panel */}
         <div
           role="tabpanel"
           aria-labelledby="tab-stats"
           hidden={activeTab !== 'stats'}
+          className="space-y-4"
         >
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
@@ -456,6 +478,11 @@ export function CommentaryFeed({
               </div>
             </div>
           </div>
+
+          <ManhattanChart
+            balls={balls}
+            inningsNumber={snapshot.currentInningsNumber}
+          />
         </div>
       </div>
     </section>

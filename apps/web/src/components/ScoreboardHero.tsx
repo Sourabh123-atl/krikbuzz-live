@@ -8,8 +8,9 @@ import {
   type BallEventDTO,
   type MatchSnapshotDTO,
 } from '@krikbuzz/shared';
-import { ArrowLeft, MapPin, Radio } from 'lucide-react';
+import { ArrowLeft, Flame, MapPin, Radio, Zap } from 'lucide-react';
 import type { ConnectionState } from './Navbar';
+import { TeamCrest, computeWinProbability } from './CricketVisuals';
 
 interface ScoreboardHeroProps {
   snapshot: MatchSnapshotDTO;
@@ -18,10 +19,10 @@ interface ScoreboardHeroProps {
 }
 
 function getBallBadgeStyle(ball: BallEventDTO): string {
-  if (ball.isWicket) return 'bg-rose-600 text-white ring-2 ring-rose-300/60';
+  if (ball.isWicket) return 'bg-rose-600 text-white ring-2 ring-rose-300/70 shadow-sm shadow-rose-500/40';
   if (ball.extraType !== 'NONE') return 'bg-vivid-600 text-white ring-2 ring-vivid-300/50';
-  if (ball.isSix) return 'bg-limeaccent-500 text-slate-950 font-extrabold ring-2 ring-limeaccent-400/60';
-  if (ball.isBoundary) return 'bg-electric-600 text-white ring-2 ring-electric-400/60';
+  if (ball.isSix) return 'bg-limeaccent-500 text-slate-950 font-extrabold ring-2 ring-limeaccent-400/70 shadow-sm shadow-limeaccent-500/40';
+  if (ball.isBoundary) return 'bg-electric-500 text-white ring-2 ring-electric-400/60 shadow-sm shadow-electric-500/40';
   if (ball.runsOffBat === 0) return 'bg-white/15 text-slate-200 border border-white/20';
   return 'bg-white text-slate-900 font-bold';
 }
@@ -45,6 +46,21 @@ export function ScoreboardHero({
     ? Math.max(0, snapshot.oversPerInnings * 6 - currentInnings.legalBalls)
     : snapshot.oversPerInnings * 6;
 
+  const projectedScore = currentInnings
+    ? Math.round(currentInnings.runRate * snapshot.oversPerInnings)
+    : 0;
+
+  const winProb = computeWinProbability(snapshot);
+
+  const battingTeamObj =
+    currentInnings?.battingTeamId === snapshot.homeTeam.id
+      ? snapshot.homeTeam
+      : snapshot.awayTeam;
+  const bowlingTeamObj =
+    currentInnings?.bowlingTeamId === snapshot.homeTeam.id
+      ? snapshot.homeTeam
+      : snapshot.awayTeam;
+
   const flashClass = latestBall?.isWicket
     ? 'animate-wicket-ring'
     : latestBall?.isSix
@@ -52,6 +68,16 @@ export function ScoreboardHero({
       : latestBall?.isBoundary
         ? 'animate-boundary-ring'
         : '';
+
+  const eventBanner = latestBall?.isWicket
+    ? { label: 'WICKET!', tone: 'bg-rose-600 text-white' }
+    : latestBall?.isSix
+      ? { label: 'MAXIMUM SIX!', tone: 'bg-limeaccent-400 text-slate-950' }
+      : latestBall?.isBoundary
+        ? { label: 'CRACKING FOUR!', tone: 'bg-electric-500 text-white' }
+        : latestBall?.extraType === 'NO_BALL'
+          ? { label: 'NO BALL · FREE HIT', tone: 'bg-vivid-500 text-white' }
+          : null;
 
   const liveAnnouncement = latestBall
     ? `${latestBall.overLabel}: ${latestBall.commentary}. Score ${latestBall.scoreSummary}.`
@@ -61,19 +87,17 @@ export function ScoreboardHero({
     <section
       aria-label="Live Match Scoreboard"
       key={latestBall?.sequence ?? 0}
-      className={`relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b1b3a] via-[#132959] to-[#1e1b4b] p-4 text-white shadow-xl shadow-electric-700/10 sm:p-6 ${flashClass}`}
+      className={`relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#081530] via-[#102654] to-[#1e1b4b] p-4 text-white shadow-2xl shadow-electric-700/15 sm:p-6 ${flashClass}`}
     >
-      {/* Subtle broadcast light accents */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-electric-500/20 blur-3xl"
+        className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-electric-500/25 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full bg-vivid-500/20 blur-3xl"
+        className="pointer-events-none absolute -bottom-24 -left-16 h-60 w-60 rounded-full bg-vivid-500/25 blur-3xl"
       />
 
-      {/* Polite live region for screen readers on key ball arrivals */}
       <p className="visually-hidden" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </p>
@@ -86,16 +110,24 @@ export function ScoreboardHero({
             className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 font-semibold text-white hover:bg-white/20"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Matches</span>
+            <span>All Matches</span>
           </Link>
-          <span className="font-semibold text-white">{snapshot.title}</span>
+          <span className="font-bold text-white">{snapshot.title}</span>
           <span className="hidden items-center gap-1 text-slate-300 sm:inline-flex">
             <MapPin className="h-3.5 w-3.5 text-limeaccent-400" aria-hidden="true" />
             {snapshot.venue}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {eventBanner && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider shadow-md animate-ball-pop ${eventBanner.tone}`}
+            >
+              <Zap className="h-3 w-3" aria-hidden="true" />
+              {eventBanner.label}
+            </span>
+          )}
           <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-slate-200 tabular-nums">
             Cycle #{snapshot.cycleNumber} · Seq #{snapshot.latestSequence}
           </span>
@@ -123,34 +155,27 @@ export function ScoreboardHero({
         </div>
       </div>
 
-      {/* Main Scoreline Grid */}
+      {/* Main Broadcast Scoreline */}
       <div className="relative mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
-        {/* Batting Team Main Score */}
         <div className="lg:col-span-5">
-          <div className="flex items-center gap-3">
-            <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-sm font-extrabold text-white shadow-inner ring-1 ring-white/25"
-              style={{
-                background: `linear-gradient(135deg, ${
-                  currentInnings?.battingTeamId === snapshot.homeTeam.id
-                    ? snapshot.homeTeam.primaryColor
-                    : snapshot.awayTeam.primaryColor
-                }, #7c3aed)`,
-              }}
-            >
-              {currentInnings?.battingTeamShort ?? snapshot.homeTeam.shortName}
-            </div>
+          <div className="flex items-center gap-3.5">
+            <TeamCrest
+              shortName={battingTeamObj.shortName}
+              primaryColor={battingTeamObj.primaryColor}
+              secondaryColor={battingTeamObj.secondaryColor}
+              size="lg"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-display text-lg font-bold tracking-tight text-white sm:text-xl">
                   {currentInnings?.battingTeamName ?? snapshot.homeTeam.name}
                 </h1>
                 <span className="rounded-md bg-limeaccent-400/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-limeaccent-400">
-                  {currentInnings?.inningsNumber === 2 ? '2nd Inn' : '1st Inn'}
+                  {currentInnings?.inningsNumber === 2 ? 'Chasing' : '1st Inn'}
                 </span>
               </div>
               <div className="mt-0.5 flex items-baseline gap-2.5 tabular-nums">
-                <span className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                <span className="font-display text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
                   {currentInnings ? `${currentInnings.runs}/${currentInnings.wickets}` : '0/0'}
                 </span>
                 <span className="text-sm font-semibold text-slate-300 sm:text-base">
@@ -161,70 +186,92 @@ export function ScoreboardHero({
           </div>
         </div>
 
-        {/* Center Metrics Strip (CRR / Target / RRR) */}
-        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/5 p-3 lg:col-span-4">
+        {/* Center Broadcast Telemetry Box */}
+        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm lg:col-span-4">
           <div className="text-center">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
               CRR
             </div>
-            <div className="mt-0.5 font-display text-lg font-bold text-white tabular-nums">
+            <div className="mt-0.5 font-display text-lg font-extrabold text-white tabular-nums">
               {currentInnings ? currentInnings.runRate.toFixed(2) : '0.00'}
             </div>
           </div>
-          <div className="border-x border-white/10 text-center">
+          <div className="border-x border-white/15 text-center">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
-              {isChasing ? 'Target' : 'Extras'}
+              {isChasing ? 'Target' : 'Projected'}
             </div>
-            <div className="mt-0.5 font-display text-lg font-bold text-limeaccent-400 tabular-nums">
-              {isChasing ? currentInnings.target : currentInnings?.extras ?? 0}
+            <div className="mt-0.5 font-display text-lg font-extrabold text-limeaccent-400 tabular-nums">
+              {isChasing ? currentInnings.target : projectedScore}
             </div>
           </div>
           <div className="text-center">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
-              {isChasing ? 'RRR' : 'Format'}
+              {isChasing ? 'RRR' : 'Extras'}
             </div>
-            <div className="mt-0.5 font-display text-lg font-bold text-amber-300 tabular-nums">
+            <div className="mt-0.5 font-display text-lg font-extrabold text-amber-300 tabular-nums">
               {isChasing && currentInnings.requiredRunRate !== null
                 ? currentInnings.requiredRunRate.toFixed(2)
-                : snapshot.format}
+                : currentInnings?.extras ?? 0}
             </div>
           </div>
         </div>
 
-        {/* Bowling Team Summary */}
-        <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3 lg:col-span-3 lg:block lg:text-right">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-300">
-            {currentInnings?.bowlingTeamName ?? snapshot.awayTeam.name}
+        {/* Bowling Team Box */}
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 lg:col-span-3 lg:justify-end">
+          <div className="lg:text-right">
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+              {currentInnings?.bowlingTeamName ?? snapshot.awayTeam.name}
+            </div>
+            <div className="mt-0.5 font-display text-lg font-bold text-white tabular-nums">
+              {currentInnings?.inningsNumber === 2 && firstInnings
+                ? `${firstInnings.runs}/${firstInnings.wickets} (${firstInnings.oversText} ov)`
+                : 'Bowling'}
+            </div>
           </div>
-          <div className="mt-0.5 font-display text-lg font-bold text-white tabular-nums">
-            {currentInnings?.inningsNumber === 2 && firstInnings
-              ? `${firstInnings.runs}/${firstInnings.wickets} (${firstInnings.oversText} ov)`
-              : 'Bowling'}
-          </div>
+          <TeamCrest
+            shortName={bowlingTeamObj.shortName}
+            primaryColor={bowlingTeamObj.primaryColor}
+            secondaryColor={bowlingTeamObj.secondaryColor}
+            size="sm"
+          />
         </div>
       </div>
 
-      {/* Match Situation Banner */}
-      <div className="relative mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold sm:text-sm">
-        <span className="text-limeaccent-400">
-          {snapshot.resultText
-            ? snapshot.resultText
-            : isChasing && remainingRuns !== null
-              ? `${currentInnings?.battingTeamShort} need ${remainingRuns} run${remainingRuns === 1 ? '' : 's'} from ${remainingBalls} ball${remainingBalls === 1 ? '' : 's'}`
-              : `${currentInnings?.battingTeamName} batting first · Ball arrives every 2s`}
-        </span>
-        {latestBall && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-200">
-            <Radio className="h-3.5 w-3.5 text-limeaccent-400" aria-hidden="true" />
-            <span>Last: {latestBall.overLabel} ov</span>
+      {/* Live Win Probability Bar + Equation Strip */}
+      <div className="relative mt-4 rounded-2xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+          <span className="inline-flex items-center gap-1.5 text-limeaccent-400">
+            <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+            {snapshot.resultText
+              ? snapshot.resultText
+              : isChasing && remainingRuns !== null
+                ? `${currentInnings?.battingTeamShort} need ${remainingRuns} run${remainingRuns === 1 ? '' : 's'} from ${remainingBalls} ball${remainingBalls === 1 ? '' : 's'}`
+                : `${currentInnings?.battingTeamName} batting first · Projected ${projectedScore} at CRR ${currentInnings?.runRate.toFixed(2) ?? '0.00'}`}
           </span>
-        )}
+          <span className="text-[11px] font-bold text-slate-200 tabular-nums">
+            Win Prob: {winProb.battingShort} {winProb.battingProb}% · {winProb.bowlingShort}{' '}
+            {winProb.bowlingProb}%
+          </span>
+        </div>
+        <div
+          className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-white/15"
+          role="img"
+          aria-label={`Win probability: ${winProb.battingShort} ${winProb.battingProb} percent, ${winProb.bowlingShort} ${winProb.bowlingProb} percent`}
+        >
+          <div
+            className="h-full bg-gradient-to-r from-electric-500 to-limeaccent-400 transition-all duration-500"
+            style={{ width: `${winProb.battingProb}%` }}
+          />
+          <div
+            className="h-full bg-vivid-500 transition-all duration-500"
+            style={{ width: `${winProb.bowlingProb}%` }}
+          />
+        </div>
       </div>
 
       {/* Striker / Non-Striker / Bowler / Last 6 Deliveries */}
       <div className="relative mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
-        {/* Striker */}
-        <div className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2.5 lg:col-span-3">
+        <div className="rounded-2xl border border-limeaccent-400/35 bg-white/10 px-3.5 py-2.5 lg:col-span-3">
           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-limeaccent-400">
             <span>Striker *</span>
             <span className="text-slate-300 tabular-nums">
@@ -251,7 +298,6 @@ export function ScoreboardHero({
           </div>
         </div>
 
-        {/* Non-Striker */}
         <div className="rounded-2xl border border-white/10 bg-white/5 px-3.5 py-2.5 lg:col-span-3">
           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-300">
             <span>Non-Striker</span>
@@ -282,7 +328,6 @@ export function ScoreboardHero({
           </div>
         </div>
 
-        {/* Current Bowler */}
         <div className="rounded-2xl border border-white/10 bg-white/5 px-3.5 py-2.5 lg:col-span-3">
           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-sky-300">
             <span>Bowler</span>
@@ -310,10 +355,15 @@ export function ScoreboardHero({
           <div className="mt-0.5 text-[11px] text-slate-300">Active spell</div>
         </div>
 
-        {/* Last 6 Deliveries */}
         <div className="rounded-2xl border border-white/10 bg-white/5 px-3.5 py-2.5 lg:col-span-3">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-            Last 6 Deliveries
+          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-300">
+            <span>Recent Balls</span>
+            {latestBall && (
+              <span className="inline-flex items-center gap-1 text-[10px] text-limeaccent-400 tabular-nums">
+                <Radio className="h-3 w-3" aria-hidden="true" />
+                {latestBall.overLabel}
+              </span>
+            )}
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {snapshot.lastSixDeliveries.length === 0 ? (
