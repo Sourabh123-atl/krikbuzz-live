@@ -171,9 +171,9 @@ export function CommentaryFeed({
           aria-labelledby="tab-commentary"
           hidden={activeTab !== 'commentary'}
         >
-          {/* Compact Live Ground Radar Banner at top of commentary */}
+          {/* Compact Live Wagon-Wheel Radar Banner at top of commentary */}
           <div className="mb-4">
-            <PitchVisualizer latestBall={latestBall} activeInnings={activeInnings} />
+            <PitchVisualizer balls={balls} latestBall={latestBall} activeInnings={activeInnings} />
           </div>
 
           <div className="space-y-2.5">

@@ -10,7 +10,7 @@ import {
 } from '@krikbuzz/shared';
 import { ArrowLeft, Flame, MapPin, Radio, Zap } from 'lucide-react';
 import type { ConnectionState } from './Navbar';
-import { TeamCrest, computeWinProbability } from './CricketVisuals';
+import { StadiumSoundToggle, TeamCrest, computeWinProbability } from './CricketVisuals';
 
 interface ScoreboardHeroProps {
   snapshot: MatchSnapshotDTO;
@@ -128,6 +128,7 @@ export function ScoreboardHero({
               {eventBanner.label}
             </span>
           )}
+          <StadiumSoundToggle latestBall={latestBall} />
           <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-slate-200 tabular-nums">
             Cycle #{snapshot.cycleNumber} · Seq #{snapshot.latestSequence}
           </span>

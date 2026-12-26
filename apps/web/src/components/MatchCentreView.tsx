@@ -77,6 +77,67 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
               latestBall={latestBall}
             />
 
+            {/* Broadcast Highlights Telemetry Strip */}
+            {(() => {
+              const activeInn =
+                snapshot.innings.find((i) => i.inningsNumber === snapshot.currentInningsNumber) ??
+                snapshot.innings[0];
+              const topBatter = activeInn
+                ? [...activeInn.batters].sort((a, b) => b.runs - a.runs)[0]
+                : null;
+              const bestBowler = activeInn
+                ? [...activeInn.bowlers].sort(
+                    (a, b) => b.wicketsTaken - a.wicketsTaken || a.runsConceded - b.runsConceded
+                  )[0]
+                : null;
+              const innFours = activeInn
+                ? activeInn.batters.reduce((s, b) => s + b.fours, 0)
+                : 0;
+              const innSixes = activeInn
+                ? activeInn.batters.reduce((s, b) => s + b.sixes, 0)
+                : 0;
+              return (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div className="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Top Batter
+                    </div>
+                    <div className="mt-0.5 truncate text-xs font-extrabold text-slate-900 sm:text-sm">
+                      {topBatter && topBatter.ballsFaced > 0
+                        ? `${topBatter.shortName} · ${topBatter.runs} (${topBatter.ballsFaced})`
+                        : 'Opening Stand'}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Lead Bowler
+                    </div>
+                    <div className="mt-0.5 truncate text-xs font-extrabold text-slate-900 sm:text-sm">
+                      {bestBowler && bestBowler.oversBowledBalls > 0
+                        ? `${bestBowler.shortName} · ${bestBowler.wicketsTaken}/${bestBowler.runsConceded}`
+                        : 'Opening Spell'}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Innings Boundaries
+                    </div>
+                    <div className="mt-0.5 text-xs font-extrabold text-electric-700 tabular-nums sm:text-sm">
+                      {innFours}×4 · {innSixes}×6
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-limeaccent-500/30 bg-limeaccent-100/40 px-3.5 py-2.5 shadow-sm">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-limeaccent-700">
+                      Autonomous Feed
+                    </div>
+                    <div className="mt-0.5 truncate text-xs font-extrabold text-slate-900 sm:text-sm">
+                      1 ball / 2s · Auto-Replay
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Mobile section quick-switcher (< lg) */}
             <div className="lg:hidden">
               <div
