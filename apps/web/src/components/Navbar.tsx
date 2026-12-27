@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Activity,
   Award,
+  Clock,
   LogOut,
   Radio,
   Sparkles,
@@ -65,6 +66,26 @@ export function KrikbuzzLogo() {
 export function Navbar({ connectionState = 'live', latencyMs = null }: NavbarProps) {
   const pathname = usePathname();
   const { user, openAuthModal, logout } = useAuth();
+  const [clockText, setClockText] = useState<string>('');
+
+  useEffect(() => {
+    const updateClock = () => {
+      try {
+        const formatted = new Intl.DateTimeFormat('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+          timeZone: 'Asia/Kolkata',
+        }).format(new Date());
+        setClockText(`${formatted.toUpperCase()} IST`);
+      } catch {
+        setClockText('LIVE IST');
+      }
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const navItems = [
     { href: '/', label: 'Match Centre', icon: Radio },
@@ -76,7 +97,7 @@ export function Navbar({ connectionState = 'live', latencyMs = null }: NavbarPro
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#080d18]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-3 px-3 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[1520px] items-center justify-between gap-3 px-3 sm:px-6">
           <Link href="/" className="shrink-0 rounded-xl py-1" aria-label="Krikbuzz Live home">
             <KrikbuzzLogo />
           </Link>
@@ -106,6 +127,12 @@ export function Navbar({ connectionState = 'live', latencyMs = null }: NavbarPro
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {clockText && (
+              <div className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-[#111827] px-2.5 py-1 text-[11px] font-bold text-slate-300 tabular-nums lg:inline-flex">
+                <Clock className="h-3 w-3 text-[#35c8e8]" aria-hidden="true" />
+                <span>{clockText}</span>
+              </div>
+            )}
             <div
               role="status"
               aria-live="polite"

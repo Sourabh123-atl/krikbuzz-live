@@ -14,6 +14,7 @@ import {
   ClipboardList,
   Flame,
   History,
+  Info,
   Loader2,
   Pause,
   Play,
@@ -37,7 +38,7 @@ interface CommentaryFeedProps {
   onSelectPlayer?: (ctx: SelectedPlayerContext) => void;
 }
 
-type FeedTab = 'commentary' | 'scorecard' | 'stats' | 'squads' | 'highlights';
+type FeedTab = 'commentary' | 'info' | 'scorecard' | 'stats' | 'squads' | 'highlights';
 type CommentaryFilter = 'ALL' | 'HIGHLIGHTS' | 'WICKETS' | 'SIXES' | 'FOURS';
 
 function getCardHighlight(ball: BallEventDTO): string {
@@ -75,10 +76,17 @@ export function CommentaryFeed({
   const [activeTab, setActiveTab] = useState<FeedTab>('commentary');
   const [filter, setFilter] = useState<CommentaryFilter>('ALL');
   const [autoScroll, setAutoScroll] = useState(false);
+  const [selectedScorecardInn, setSelectedScorecardInn] = useState<number>(
+    snapshot.currentInningsNumber
+  );
   const [collapsedOvers, setCollapsedOvers] = useState<Record<string, boolean>>({});
   const feedScrollBoxRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number | null>(null);
-  const tabOrder: FeedTab[] = ['commentary', 'scorecard', 'stats', 'squads', 'highlights'];
+  const tabOrder: FeedTab[] = ['commentary', 'info', 'scorecard', 'stats', 'squads', 'highlights'];
+
+  useEffect(() => {
+    setSelectedScorecardInn(snapshot.currentInningsNumber);
+  }, [snapshot.currentInningsNumber, snapshot.cycleNumber]);
 
   useEffect(() => {
     if (autoScroll && activeTab === 'commentary' && balls.length > 0 && feedScrollBoxRef.current) {
@@ -191,6 +199,7 @@ export function CommentaryFeed({
         >
           {[
             { id: 'commentary', label: 'Live', icon: Radio },
+            { id: 'info', label: 'Info', icon: Info },
             { id: 'scorecard', label: 'Scorecard', icon: ClipboardList },
             { id: 'stats', label: 'Analytics', icon: BarChart3 },
             { id: 'squads', label: 'Squads', icon: Users },
@@ -436,10 +445,107 @@ export function CommentaryFeed({
           )}
         </div>
 
-        {/* Scorecard + Fall of Wickets Panel */}
+        {/* Match Info Tab (MT vs DR style Venue, Format & Pitch Summary) */}
+        <div role="tabpanel" aria-labelledby="tab-info" hidden={activeTab !== 'info'}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-white/10 bg-[#172033] p-4">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Match Fixture Info
+              </div>
+              <dl className="mt-3 space-y-2 text-xs">
+                <div className="flex justify-between gap-2 border-b border-white/5 pb-1.5">
+                  <dt className="text-slate-400">Series / Match</dt>
+                  <dd className="font-bold text-slate-100">{snapshot.title}</dd>
+                </div>
+                <div className="flex justify-between gap-2 border-b border-white/5 pb-1.5">
+                  <dt className="text-slate-400">Venue</dt>
+                  <dd className="font-bold text-slate-100">{snapshot.venue}</dd>
+                </div>
+                <div className="flex justify-between gap-2 border-b border-white/5 pb-1.5">
+                  <dt className="text-slate-400">Format</dt>
+                  <dd className="font-bold text-[#35c8e8]">
+                    {snapshot.format} · {snapshot.oversPerInnings} Overs / Innings
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate-400">Active Cycle</dt>
+                  <dd className="font-bold text-[#b8f550] tabular-nums">
+                    Cycle #{snapshot.cycleNumber} · Seq #{snapshot.latestSequence}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-[#172033] p-4">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Broadcast &amp; Pitch Conditions
+              </div>
+              <dl className="mt-3 space-y-2 text-xs">
+                <div className="flex justify-between gap-2 border-b border-white/5 pb-1.5">
+                  <dt className="text-slate-400">Match Status</dt>
+                  <dd className="font-bold text-slate-100">
+                    {snapshot.resultText ?? `${snapshot.status} · Innings ${snapshot.currentInningsNumber}`}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2 border-b border-white/5 pb-1.5">
+                  <dt className="text-slate-400">Home / Away</dt>
+                  <dd className="font-bold text-slate-100">
+                    {snapshot.homeTeam.shortName} vs {snapshot.awayTeam.shortName}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2 border-b border-white/5 pb-1.5">
+                  <dt className="text-slate-400">Feed Engine</dt>
+                  <dd className="font-bold text-emerald-400">2s Autonomous + Replay</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate-400">Scorecard Rule</dt>
+                  <dd className="font-bold text-slate-200">Tap any player for full stats</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
+
+        {/* Scorecard + Fall of Wickets Panel (with MT vs DR INN 1 / INN 2 Pill Switcher) */}
         <div role="tabpanel" aria-labelledby="tab-scorecard" hidden={activeTab !== 'scorecard'}>
-          <div className="space-y-6">
-            {snapshot.innings.map((inn) => {
+          <div className="space-y-5">
+            <div className="flex justify-center">
+              <div
+                role="group"
+                aria-label="Select innings scorecard"
+                className="inline-flex rounded-xl border border-white/10 bg-[#172033] p-1"
+              >
+                {snapshot.innings.map((inn) => {
+                  const selected = selectedScorecardInn === inn.inningsNumber;
+                  return (
+                    <button
+                      key={inn.id}
+                      type="button"
+                      onClick={() => setSelectedScorecardInn(inn.inningsNumber)}
+                      className={`rounded-lg px-4 py-1.5 text-xs font-extrabold transition ${
+                        selected
+                          ? 'bg-[#b8f550] text-slate-950 shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      INN {inn.inningsNumber} · {inn.battingTeamShort} ({inn.runs}/{inn.wickets})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {snapshot.innings
+              .filter((inn) => inn.inningsNumber === selectedScorecardInn)
+              .map((inn) => {
+              const battingTeamObj =
+                inn.battingTeamId === snapshot.homeTeam.id
+                  ? snapshot.homeTeam
+                  : snapshot.awayTeam;
+              const bowlingTeamObj =
+                inn.bowlingTeamId === snapshot.homeTeam.id
+                  ? snapshot.homeTeam
+                  : snapshot.awayTeam;
               const fowBalls = activeCycleBalls
                 .filter(
                   (b) =>
@@ -498,19 +604,34 @@ export function CommentaryFeed({
                                 className={isAtCrease ? 'bg-[#b8f550]/5' : 'bg-[#111827]'}
                               >
                                 <td className="px-3.5 py-2.5">
-                                  <div className="font-semibold text-slate-100">
-                                    {b.name}
-                                    {b.id === inn.striker?.id && (
-                                      <span className="ml-1 text-[#b8f550]">*</span>
-                                    )}
-                                  </div>
-                                  <div className="text-[11px] text-slate-400">
-                                    {b.isOut
-                                      ? b.dismissalText ?? 'out'
-                                      : isAtCrease
-                                        ? 'not out'
-                                        : 'batting'}
-                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onSelectPlayer?.({
+                                        player: b,
+                                        teamName: battingTeamObj.name,
+                                        teamShort: battingTeamObj.shortName,
+                                        primaryColor: battingTeamObj.primaryColor,
+                                        secondaryColor: battingTeamObj.secondaryColor,
+                                        innings: inn,
+                                      })
+                                    }
+                                    className="text-left group"
+                                  >
+                                    <div className="font-semibold text-slate-100 group-hover:text-[#b8f550] transition">
+                                      {b.name}
+                                      {b.id === inn.striker?.id && (
+                                        <span className="ml-1 text-[#b8f550]">*</span>
+                                      )}
+                                    </div>
+                                    <div className="text-[11px] text-slate-400">
+                                      {b.isOut
+                                        ? b.dismissalText ?? 'out'
+                                        : isAtCrease
+                                          ? 'not out'
+                                          : 'batting'}
+                                    </div>
+                                  </button>
                                 </td>
                                 <td className="px-2.5 py-2.5 text-right font-bold text-white tabular-nums">
                                   {b.runs}
@@ -578,10 +699,25 @@ export function CommentaryFeed({
                           return (
                             <tr key={bw.id} className="bg-[#111827]">
                               <td className="px-3.5 py-2.5 font-semibold text-slate-100">
-                                {bw.name}
-                                {bw.id === inn.currentBowler?.id && (
-                                  <span className="ml-1 text-[#35c8e8]">*</span>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onSelectPlayer?.({
+                                      player: bw,
+                                      teamName: bowlingTeamObj.name,
+                                      teamShort: bowlingTeamObj.shortName,
+                                      primaryColor: bowlingTeamObj.primaryColor,
+                                      secondaryColor: bowlingTeamObj.secondaryColor,
+                                      innings: inn,
+                                    })
+                                  }
+                                  className="text-left hover:text-[#35c8e8] transition"
+                                >
+                                  {bw.name}
+                                  {bw.id === inn.currentBowler?.id && (
+                                    <span className="ml-1 text-[#35c8e8]">*</span>
+                                  )}
+                                </button>
                               </td>
                               <td className="px-2.5 py-2.5 text-right text-slate-300 tabular-nums">
                                 {formatOvers(bw.oversBowledBalls)}
@@ -654,10 +790,18 @@ export function CommentaryFeed({
             </div>
           </div>
 
-          <PitchMapPanel
-            balls={activeCycleBalls}
-            inningsNumber={snapshot.currentInningsNumber}
-          />
+          {/* Pro Mode Side-by-Side Field Analysis: Pitch Map + Wagon Wheel */}
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <PitchMapPanel
+              balls={activeCycleBalls}
+              inningsNumber={snapshot.currentInningsNumber}
+            />
+            <PitchVisualizer
+              balls={activeCycleBalls}
+              latestBall={latestBall}
+              activeInnings={activeInnings}
+            />
+          </div>
 
           <ManhattanChart
             balls={activeCycleBalls}

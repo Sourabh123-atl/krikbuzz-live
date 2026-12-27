@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { Navbar } from './Navbar';
 import { ScoreboardHero } from './ScoreboardHero';
 import { CommentaryFeed } from './CommentaryFeed';
@@ -8,9 +9,21 @@ import { PredictionPanel } from './PredictionPanel';
 import { FanChatPanel } from './FanChatPanel';
 import { AskMatchPanel } from './AskMatchPanel';
 import { LeaderboardPanel } from './LeaderboardPanel';
+import { computeWinProbability } from './CricketVisuals';
 import { PlayerProfileModal, type SelectedPlayerContext } from './PlayerProfileModal';
 import { useLiveMatch } from './useLiveMatch';
-import { AlertCircle, Bot, MessageSquare, Radio, RefreshCw, Sparkles, Trophy } from 'lucide-react';
+import {
+  Activity,
+  AlertCircle,
+  Bot,
+  Camera,
+  Flame,
+  MessageSquare,
+  Radio,
+  RefreshCw,
+  Sparkles,
+  Trophy,
+} from 'lucide-react';
 
 type MobileSection = 'feed' | 'predict' | 'chat' | 'ask' | 'ranks';
 
@@ -38,12 +51,81 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
   const [selectedPlayer, setSelectedPlayer] = useState<SelectedPlayerContext | null>(null);
 
   const latestBall = balls[0] ?? null;
+  const winProb = snapshot ? computeWinProbability(snapshot) : undefined;
+  const recentMoments = balls
+    .filter((b) => b.isWicket || b.isSix || b.isBoundary)
+    .slice(0, 3);
 
   return (
     <div className="min-h-dvh pb-20 text-slate-100 md:pb-10">
       <Navbar connectionState={connectionState} latencyMs={latencyMs} />
 
-      <main id="main-content" className="mx-auto max-w-[1400px] px-3 pt-4 sm:px-6 sm:pt-5">
+      <div className="mx-auto flex max-w-[1520px] gap-5 px-3 pt-4 sm:px-6 sm:pt-5">
+        {/* Crickiz-style Compact Left Broadcast Sidebar on XL Desktops */}
+        <aside
+          aria-label="Broadcast quick navigation"
+          className="hidden w-52 shrink-0 flex-col gap-4 xl:flex"
+        >
+          <div className="overflow-hidden rounded-2xl border border-[#35c8e8]/30 bg-gradient-to-br from-[#35c8e8]/20 via-[#172033] to-[#b8f550]/15 p-3.5 shadow-lg">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#b8f550] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-950">
+              Krikbuzz +
+            </div>
+            <div className="mt-2 font-display text-sm font-extrabold text-white">
+              Pro Cricket Telemetry
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+              2s live ball engine, pitch radar, wagon wheel &amp; AI match centre.
+            </p>
+          </div>
+
+          <nav className="rounded-2xl border border-white/10 bg-[#111827] p-2.5 text-xs font-semibold">
+            <div className="px-2.5 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Broadcast Menu
+            </div>
+            <ul className="space-y-1">
+              {[
+                { href: '/', label: 'Match Centre', icon: Radio, active: true },
+                { href: '/matches', label: 'Live Matches', icon: Activity, active: false },
+                { href: '/predictions', label: 'Predictions', icon: Sparkles, active: false },
+                { href: '/leaderboard', label: 'Leaderboard', icon: Trophy, active: false },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      className={`flex items-center justify-between rounded-xl px-3 py-2 transition ${
+                        item.active
+                          ? 'bg-[#172033] font-bold text-[#b8f550] ring-1 ring-[#b8f550]/30'
+                          : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        {item.label}
+                      </span>
+                      {item.active && (
+                        <span className="h-2 w-2 rounded-full bg-[#b8f550]" aria-hidden="true" />
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          <div className="rounded-2xl border border-white/10 bg-[#111827] p-3.5 text-xs">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#35c8e8]">
+              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+              Live Cycle Feed
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
+              PostgreSQL persisted sequence replay ensures zero missed deliveries across reconnects.
+            </p>
+          </div>
+        </aside>
+
+        <main id="main-content" className="min-w-0 flex-1">
         {loading && !snapshot ? (
           <div className="space-y-4">
             <div className="h-56 animate-pulse rounded-2xl bg-[#111827]" />
@@ -203,9 +285,77 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
                   <PredictionPanel
                     windows={windows}
                     latestSequence={snapshot.latestSequence}
+                    winProb={winProb}
                     onSubmitted={recordLocalPrediction}
                   />
                 </div>
+
+                {/* Crickiz-style Match Photos & Live Moments Strip */}
+                <section
+                  aria-label="Match Moments Gallery"
+                  className="hidden rounded-2xl border border-white/10 bg-[#111827] p-4 shadow-lg lg:block"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <Camera className="h-4 w-4 text-[#35c8e8]" aria-hidden="true" />
+                      <h2 className="font-display text-sm font-bold text-slate-100">
+                        Match Moments &amp; Visuals
+                      </h2>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#b8f550]">
+                      Live Highlights
+                    </span>
+                  </div>
+                  <div className="mt-3 space-y-2.5">
+                    {[
+                      {
+                        img: '/images/stadium-hero.jpg',
+                        tag: recentMoments[0]?.isWicket
+                          ? 'WICKET'
+                          : recentMoments[0]?.isSix
+                            ? 'MAXIMUM'
+                            : 'STADIUM LIVE',
+                        caption:
+                          recentMoments[0]?.commentary ??
+                          `${snapshot.homeTeam.name} vs ${snapshot.awayTeam.name} under floodlights at ${snapshot.venue}.`,
+                      },
+                      {
+                        img: '/images/cricket-field.jpg',
+                        tag: recentMoments[1] ? `${recentMoments[1].overLabel} OV` : 'TURF RADAR',
+                        caption:
+                          recentMoments[1]?.commentary ??
+                          'Fast outfield and true bounce encouraging stroke play across the V.',
+                      },
+                      {
+                        img: '/images/cricket-trophy.jpg',
+                        tag: `CYCLE #${snapshot.cycleNumber}`,
+                        caption:
+                          recentMoments[2]?.commentary ??
+                          `${snapshot.title} — Fan Prediction Championship active.`,
+                      },
+                    ].map((card, idx) => (
+                      <div
+                        key={idx}
+                        className="group relative flex items-center gap-3 overflow-hidden rounded-xl border border-white/10 bg-[#172033] p-2 transition hover:border-[#35c8e8]/40"
+                      >
+                        <img
+                          src={card.img}
+                          alt=""
+                          aria-hidden="true"
+                          className="h-14 w-20 shrink-0 rounded-lg object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <span className="inline-block rounded bg-[#b8f550]/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#b8f550]">
+                            {card.tag}
+                          </span>
+                          <p className="mt-1 line-clamp-2 text-[11px] font-medium leading-snug text-slate-200">
+                            {card.caption}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
 
                 <div className={mobileSection === 'chat' ? 'block' : 'hidden lg:block'}>
                   <FanChatPanel
@@ -225,7 +375,8 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
             </div>
           </div>
         ) : null}
-      </main>
+        </main>
+      </div>
 
       <PlayerProfileModal
         selected={selectedPlayer}

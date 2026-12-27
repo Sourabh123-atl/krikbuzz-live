@@ -9,17 +9,25 @@ import { useAuth } from './AuthProvider';
 interface PredictionPanelProps {
   windows: PredictionWindowDTO[];
   latestSequence: number;
+  winProb?: {
+    battingProb: number;
+    bowlingProb: number;
+    battingShort: string;
+    bowlingShort: string;
+  };
   onSubmitted: (windowId: string, selectedOption: string, predId: string, createdAt: string) => void;
 }
 
 export function PredictionPanel({
   windows,
   latestSequence,
+  winProb,
   onSubmitted,
 }: PredictionPanelProps) {
   const { user, openAuthModal } = useAuth();
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [oddsMode, setOddsMode] = useState<'PERCENT' | 'ODDS'>('PERCENT');
 
   const handlePick = async (win: PredictionWindowDTO, optionKey: string) => {
     if (!user) {
@@ -93,6 +101,65 @@ export function PredictionPanel({
           </button>
         )}
       </div>
+
+      {/* CREX-style % View / Odds View Live Win Split */}
+      {winProb && (
+        <div className="mt-3 rounded-xl border border-white/10 bg-[#172033] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Live Win Projection
+            </span>
+            <div
+              role="group"
+              aria-label="Toggle probability or decimal odds view"
+              className="inline-flex rounded-lg border border-white/10 bg-[#080d18] p-0.5 text-[10px] font-bold"
+            >
+              <button
+                type="button"
+                onClick={() => setOddsMode('PERCENT')}
+                className={`rounded-md px-2 py-0.5 transition ${
+                  oddsMode === 'PERCENT' ? 'bg-[#b8f550] text-slate-950' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                % View
+              </button>
+              <button
+                type="button"
+                onClick={() => setOddsMode('ODDS')}
+                className={`rounded-md px-2 py-0.5 transition ${
+                  oddsMode === 'ODDS' ? 'bg-[#35c8e8] text-slate-950' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Odds
+              </button>
+            </div>
+          </div>
+          <div className="mt-2 flex items-center justify-between text-xs font-extrabold tabular-nums">
+            <span className="text-[#35c8e8]">
+              {winProb.battingShort}{' '}
+              {oddsMode === 'PERCENT'
+                ? `${winProb.battingProb}%`
+                : `${(100 / Math.max(5, winProb.battingProb)).toFixed(2)}x`}
+            </span>
+            <span className="text-[#b8f550]">
+              {winProb.bowlingShort}{' '}
+              {oddsMode === 'PERCENT'
+                ? `${winProb.bowlingProb}%`
+                : `${(100 / Math.max(5, winProb.bowlingProb)).toFixed(2)}x`}
+            </span>
+          </div>
+          <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-[#080d18]">
+            <div
+              className="h-full bg-[#35c8e8] transition-all duration-500"
+              style={{ width: `${winProb.battingProb}%` }}
+            />
+            <div
+              className="h-full bg-[#b8f550] transition-all duration-500"
+              style={{ width: `${winProb.bowlingProb}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       {errorMsg && (
         <div

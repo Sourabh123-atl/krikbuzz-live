@@ -128,14 +128,57 @@ export function PlayerProfileModal({
           </button>
         </div>
 
-        {/* Live Match Status Pill */}
-        <div className="mt-4">
+        {/* Live Match Status Pill & ESPNcricinfo-style Key Impact Grid */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <span
             className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${statusTone}`}
           >
             Status: {statusLabel}
           </span>
+          <span className="rounded-full border border-white/10 bg-[#172033] px-2.5 py-0.5 text-[11px] font-bold text-[#b8f550] tabular-nums">
+            Impact Score:{' '}
+            {Math.round(
+              player.runs * 1.4 +
+                player.fours * 2 +
+                player.sixes * 4 +
+                player.wicketsTaken * 22
+            )}
+          </span>
         </div>
+
+        {/* Active Head-to-Head / Matchup Strip */}
+        {(isStriker || isNonStriker) && innings.currentBowler && (
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-[#35c8e8]/25 bg-[#172033] px-3.5 py-2.5 text-xs">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#35c8e8]">
+                Active Battle vs Bowler
+              </div>
+              <div className="mt-0.5 font-bold text-slate-100">
+                {player.shortName} ({player.runs}r @ SR {strikeRate}) vs{' '}
+                {innings.currentBowler.shortName}
+              </div>
+            </div>
+            <div className="text-right font-bold text-[#b8f550] tabular-nums">
+              {innings.currentBowler.wicketsTaken}/{innings.currentBowler.runsConceded} (
+              {formatOvers(innings.currentBowler.oversBowledBalls)})
+            </div>
+          </div>
+        )}
+        {isCurrentBowler && innings.striker && (
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-purple-400/25 bg-[#172033] px-3.5 py-2.5 text-xs">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-purple-300">
+                Active Battle vs Striker
+              </div>
+              <div className="mt-0.5 font-bold text-slate-100">
+                {player.shortName} (ECON {economy}) vs {innings.striker.shortName}
+              </div>
+            </div>
+            <div className="text-right font-bold text-[#b8f550] tabular-nums">
+              {innings.striker.runs} ({innings.striker.ballsFaced})
+            </div>
+          </div>
+        )}
 
         {/* Batting Match Stats */}
         <div className="mt-4 rounded-xl border border-white/10 bg-[#172033] p-4">

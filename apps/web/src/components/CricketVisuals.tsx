@@ -214,6 +214,7 @@ export function ManhattanChart({
   balls: BallEventDTO[];
   inningsNumber: number;
 }) {
+  const [selectedOver, setSelectedOver] = useState<number | null>(null);
   const innBalls = balls.filter(
     (b) => b.eventType === 'BALL' && b.inningsNumber === inningsNumber
   );
@@ -242,11 +243,23 @@ export function ManhattanChart({
   const maxRuns = Math.max(12, ...overs.map(([, v]) => v.runs));
 
   let cumulative = 0;
+  let cumWickets = 0;
   const wormPoints = overs.map(([overNum, stat], idx) => {
     cumulative += stat.runs;
-    return { overNum, cumulative, wickets: stat.wickets, idx };
+    cumWickets += stat.wickets;
+    return {
+      overNum,
+      overRuns: stat.runs,
+      cumulative,
+      cumWickets,
+      wickets: stat.wickets,
+      rr: overNum > 0 ? (cumulative / overNum).toFixed(1) : cumulative.toFixed(1),
+      idx,
+    };
   });
   const maxCum = Math.max(10, cumulative);
+  const activePoint =
+    wormPoints.find((p) => p.overNum === selectedOver) ?? wormPoints[wormPoints.length - 1];
 
   return (
     <div className="space-y-4">
@@ -265,6 +278,18 @@ export function ManhattanChart({
             +{cumulative} runs
           </span>
         </div>
+
+        {/* Crickiz-style Interactive Over Callout Pill */}
+        {activePoint && (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#111827] px-3 py-2 text-xs">
+            <span className="font-extrabold text-[#35c8e8] tabular-nums">
+              Over {activePoint.overNum}.0 Snapshot
+            </span>
+            <span className="font-bold text-slate-200 tabular-nums">
+              Score: {activePoint.cumulative}/{activePoint.cumWickets} · +{activePoint.overRuns} in over · CRR {activePoint.rr}
+            </span>
+          </div>
+        )}
 
         {wormPoints.length >= 2 && (
           <svg
@@ -319,11 +344,24 @@ export function ManhattanChart({
             {wormPoints.map((p) => {
               const x = 18 + (p.idx / (wormPoints.length - 1)) * 324;
               const y = 88 - (p.cumulative / maxCum) * 70;
+              const isSelected = activePoint?.overNum === p.overNum;
               return (
-                <g key={p.overNum}>
-                  <circle cx={x} cy={y} r="3.2" fill="#35c8e8" />
+                <g
+                  key={p.overNum}
+                  onMouseEnter={() => setSelectedOver(p.overNum)}
+                  onClick={() => setSelectedOver(p.overNum)}
+                  className="cursor-pointer"
+                >
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={isSelected ? 5.2 : 3.4}
+                    fill={isSelected ? '#b8f550' : '#35c8e8'}
+                    stroke="#080d18"
+                    strokeWidth="1.2"
+                  />
                   {p.wickets > 0 && (
-                    <circle cx={x} cy={y - 8} r="3.2" fill="#ef4444" stroke="#ffffff" strokeWidth="1" />
+                    <circle cx={x} cy={y - 9} r="3.2" fill="#ef4444" stroke="#ffffff" strokeWidth="1" />
                   )}
                 </g>
               );
@@ -336,10 +374,16 @@ export function ManhattanChart({
           {overs.map(([overNum, stat]) => {
             const pct = Math.max(10, Math.round((stat.runs / maxRuns) * 100));
             const isBigOver = stat.runs >= 12;
+            const isSelected = activePoint?.overNum === overNum;
             return (
-              <div
+              <button
                 key={overNum}
-                className="flex min-w-[26px] flex-1 flex-col items-center justify-end gap-1"
+                type="button"
+                onClick={() => setSelectedOver(overNum)}
+                className={`flex min-w-[26px] flex-1 flex-col items-center justify-end gap-1 rounded-t transition ${
+                  isSelected ? 'bg-white/5' : ''
+                }`}
+                aria-label={`Inspect Over ${overNum}: ${stat.runs} runs, ${stat.wickets} wickets`}
               >
                 {stat.wickets > 0 && (
                   <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[9px] font-extrabold text-white">
@@ -354,12 +398,11 @@ export function ManhattanChart({
                     isBigOver ? 'bg-[#b8f550]' : 'bg-[#35c8e8]'
                   }`}
                   style={{ height: `${pct}%` }}
-                  aria-label={`Over ${overNum}: ${stat.runs} runs, ${stat.wickets} wickets`}
                 />
                 <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
                   O{overNum}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -629,6 +672,40 @@ export function PitchVisualizer({
                 Proj: {Math.round(activeInnings.runRate * 20)}
               </span>
             )}
+          </div>
+          <div className="col-span-2 rounded-lg border border-white/10 bg-[#111827] p-2.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Scoring Zone Split
+            </div>
+            {(() => {
+              const totalAngleRuns = Math.max(1, recentShots.reduce((s, b) => s + b.runsOffBat, 0));
+              let offRuns = 0;
+              let legRuns = 0;
+              let straightRuns = 0;
+              for (const b of recentShots) {
+                const angleDeg = ((b.sequence * 57) % 320) - 160;
+                if (angleDeg < -45) offRuns += b.runsOffBat;
+                else if (angleDeg > 45) legRuns += b.runsOffBat;
+                else straightRuns += b.runsOffBat;
+              }
+              const offPct = Math.round((offRuns / totalAngleRuns) * 100);
+              const straightPct = Math.round((straightRuns / totalAngleRuns) * 100);
+              const legPct = Math.max(0, 100 - offPct - straightPct);
+              return (
+                <div className="mt-1.5 space-y-1">
+                  <div className="flex justify-between text-[10px] font-bold text-slate-300 tabular-nums">
+                    <span className="text-[#35c8e8]">Off {offPct}%</span>
+                    <span className="text-[#b8f550]">V / Straight {straightPct}%</span>
+                    <span className="text-purple-400">Leg {legPct}%</span>
+                  </div>
+                  <div className="flex h-1.5 overflow-hidden rounded-full bg-[#080d18]">
+                    <div className="bg-[#35c8e8]" style={{ width: `${offPct}%` }} />
+                    <div className="bg-[#b8f550]" style={{ width: `${straightPct}%` }} />
+                    <div className="bg-purple-500" style={{ width: `${legPct}%` }} />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
           <div className="col-span-2 rounded-lg border border-white/10 bg-[#111827] p-2.5">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
