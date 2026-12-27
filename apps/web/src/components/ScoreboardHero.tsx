@@ -17,12 +17,14 @@ import {
   computeCurrentPartnership,
   computeWinProbability,
 } from './CricketVisuals';
+import type { SelectedPlayerContext } from './PlayerProfileModal';
 
 interface ScoreboardHeroProps {
   snapshot: MatchSnapshotDTO;
   connectionState: ConnectionState;
   latestBall: BallEventDTO | null;
   balls?: BallEventDTO[];
+  onSelectPlayer?: (ctx: SelectedPlayerContext) => void;
 }
 
 function getBallBadgeStyle(ball: BallEventDTO): string {
@@ -86,6 +88,7 @@ export function ScoreboardHero({
   connectionState,
   latestBall,
   balls = snapshot.recentBalls,
+  onSelectPlayer,
 }: ScoreboardHeroProps) {
   const currentInnings =
     snapshot.innings.find((i) => i.inningsNumber === snapshot.currentInningsNumber) ??
@@ -342,10 +345,26 @@ export function ScoreboardHero({
         </div>
       </div>
 
-      {/* CREX Player Strip: Striker, Non-Striker, Bowler (Clean Hairline Dividers, No Heavy Boxes) */}
+      {/* CREX Player Strip: Striker, Non-Striker, Bowler (Clickable for Profile & Stats) */}
       <div className="relative grid grid-cols-1 divide-y divide-white/10 border-t border-white/10 bg-[#172033]/65 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {/* Striker */}
-        <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
+        <button
+          type="button"
+          disabled={!currentInnings?.striker}
+          onClick={() => {
+            if (currentInnings?.striker) {
+              onSelectPlayer?.({
+                player: currentInnings.striker,
+                teamName: battingTeamObj.name,
+                teamShort: battingTeamObj.shortName,
+                primaryColor: battingTeamObj.primaryColor,
+                secondaryColor: battingTeamObj.secondaryColor,
+                innings: currentInnings,
+              });
+            }
+          }}
+          className="flex items-center gap-3 px-4 py-3 text-left transition hover:bg-white/5 sm:px-5"
+        >
           <PlayerAvatarBadge
             name={currentInnings?.striker?.name ?? 'Batter'}
             accentColor="#b8f550"
@@ -371,15 +390,31 @@ export function ScoreboardHero({
               </span>
               <span className="text-[11px] text-slate-400">
                 {currentInnings?.striker
-                  ? `${currentInnings.striker.fours}×4 · ${currentInnings.striker.sixes}×6`
+                  ? `${currentInnings.striker.fours}×4 · ${currentInnings.striker.sixes}×6 · Profile`
                   : ''}
               </span>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Non-Striker */}
-        <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
+        <button
+          type="button"
+          disabled={!currentInnings?.nonStriker}
+          onClick={() => {
+            if (currentInnings?.nonStriker) {
+              onSelectPlayer?.({
+                player: currentInnings.nonStriker,
+                teamName: battingTeamObj.name,
+                teamShort: battingTeamObj.shortName,
+                primaryColor: battingTeamObj.primaryColor,
+                secondaryColor: battingTeamObj.secondaryColor,
+                innings: currentInnings,
+              });
+            }
+          }}
+          className="flex items-center gap-3 px-4 py-3 text-left transition hover:bg-white/5 sm:px-5"
+        >
           <PlayerAvatarBadge
             name={currentInnings?.nonStriker?.name ?? 'Batter'}
             accentColor="#35c8e8"
@@ -407,15 +442,31 @@ export function ScoreboardHero({
               </span>
               <span className="text-[11px] text-slate-400">
                 {currentInnings?.nonStriker
-                  ? `${currentInnings.nonStriker.fours}×4 · ${currentInnings.nonStriker.sixes}×6`
+                  ? `${currentInnings.nonStriker.fours}×4 · ${currentInnings.nonStriker.sixes}×6 · Profile`
                   : ''}
               </span>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Bowler */}
-        <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
+        <button
+          type="button"
+          disabled={!currentInnings?.currentBowler}
+          onClick={() => {
+            if (currentInnings?.currentBowler) {
+              onSelectPlayer?.({
+                player: currentInnings.currentBowler,
+                teamName: bowlingTeamObj.name,
+                teamShort: bowlingTeamObj.shortName,
+                primaryColor: bowlingTeamObj.primaryColor,
+                secondaryColor: bowlingTeamObj.secondaryColor,
+                innings: currentInnings,
+              });
+            }
+          }}
+          className="flex items-center gap-3 px-4 py-3 text-left transition hover:bg-white/5 sm:px-5"
+        >
           <PlayerAvatarBadge
             name={currentInnings?.currentBowler?.name ?? 'Bowler'}
             accentColor="#a855f7"
@@ -445,10 +496,10 @@ export function ScoreboardHero({
                     )})`
                   : '0-0 (0.0)'}
               </span>
-              <span className="text-[11px] text-slate-400">Active spell</span>
+              <span className="text-[11px] text-slate-400">Active spell · Profile</span>
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* CREX Last Over / This Over + Partnership + Win Probability Bar */}

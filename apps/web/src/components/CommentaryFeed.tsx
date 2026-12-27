@@ -26,6 +26,7 @@ import {
   PitchVisualizer,
   PlayerAvatarBadge,
 } from './CricketVisuals';
+import type { SelectedPlayerContext } from './PlayerProfileModal';
 
 interface CommentaryFeedProps {
   snapshot: MatchSnapshotDTO;
@@ -33,6 +34,7 @@ interface CommentaryFeedProps {
   hasMore: boolean;
   loadingOlder: boolean;
   onLoadOlder: () => void;
+  onSelectPlayer?: (ctx: SelectedPlayerContext) => void;
 }
 
 type FeedTab = 'commentary' | 'scorecard' | 'stats' | 'squads' | 'highlights';
@@ -68,18 +70,19 @@ export function CommentaryFeed({
   hasMore,
   loadingOlder,
   onLoadOlder,
+  onSelectPlayer,
 }: CommentaryFeedProps) {
   const [activeTab, setActiveTab] = useState<FeedTab>('commentary');
   const [filter, setFilter] = useState<CommentaryFilter>('ALL');
-  const [autoScroll, setAutoScroll] = useState(true);
+  const [autoScroll, setAutoScroll] = useState(false);
   const [collapsedOvers, setCollapsedOvers] = useState<Record<string, boolean>>({});
-  const feedTopRef = useRef<HTMLDivElement>(null);
+  const feedScrollBoxRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number | null>(null);
   const tabOrder: FeedTab[] = ['commentary', 'scorecard', 'stats', 'squads', 'highlights'];
 
   useEffect(() => {
-    if (autoScroll && activeTab === 'commentary' && balls.length > 0 && feedTopRef.current) {
-      feedTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (autoScroll && activeTab === 'commentary' && balls.length > 0 && feedScrollBoxRef.current) {
+      feedScrollBoxRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [balls[0]?.sequence, autoScroll, activeTab]);
 
@@ -232,7 +235,7 @@ export function CommentaryFeed({
             />
           </div>
 
-          <div ref={feedTopRef} className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto" role="group" aria-label="Filter commentary">
               {(
                 [
@@ -266,18 +269,18 @@ export function CommentaryFeed({
               {autoScroll ? (
                 <>
                   <Pause className="h-3 w-3 text-[#35c8e8]" aria-hidden="true" />
-                  <span>Pause Auto-Scroll</span>
+                  <span>Auto-Follow On</span>
                 </>
               ) : (
                 <>
                   <Play className="h-3 w-3 text-[#b8f550]" aria-hidden="true" />
-                  <span>Resume Auto-Scroll</span>
+                  <span>Auto-Follow Off</span>
                 </>
               )}
             </button>
           </div>
 
-          <div className="space-y-3">
+          <div ref={feedScrollBoxRef} className="max-h-[680px] space-y-3 overflow-y-auto pr-1">
             {groupedOvers.length === 0 ? (
               <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-sm text-slate-400">
                 {filter === 'ALL'
@@ -662,65 +665,145 @@ export function CommentaryFeed({
           />
         </div>
 
-        {/* Squads Tab (SportBuzz-style Player Grid with Portraits) */}
+        {/* Squads Tab (SportBuzz-style Interactive Player Profiles & Live Status) */}
         <div role="tabpanel" aria-labelledby="tab-squads" hidden={activeTab !== 'squads'}>
-          {activeInnings && (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-white/10 bg-[#172033] p-4">
-                <h3 className="font-display text-sm font-bold text-slate-100">
-                  {activeInnings.battingTeamName} (Batting XI)
-                </h3>
-                <ul className="mt-3 space-y-2">
-                  {activeInnings.batters.slice(0, 11).map((p) => (
-                    <li
-                      key={p.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#111827] px-3 py-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <PlayerAvatarBadge name={p.name} accentColor="#35c8e8" />
-                        <div className="min-w-0">
-                          <div className="truncate font-bold text-slate-100">{p.name}</div>
-                          <span className="text-[10px] font-semibold uppercase text-slate-400">
-                            {p.role.replace('_', ' ')}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="shrink-0 font-bold text-[#b8f550] tabular-nums">
-                        {p.ballsFaced > 0 ? `${p.runs} (${p.ballsFaced})` : 'Yet to bat'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+          {activeInnings && (() => {
+            const battingTeamObj =
+              activeInnings.battingTeamId === snapshot.homeTeam.id
+                ? snapshot.homeTeam
+                : snapshot.awayTeam;
+            const bowlingTeamObj =
+              activeInnings.bowlingTeamId === snapshot.homeTeam.id
+                ? snapshot.homeTeam
+                : snapshot.awayTeam;
+            const battingXI = activeInnings.batters.slice(0, 11);
+            const bowlingXI =
+              activeInnings.batters.length > 11
+                ? activeInnings.batters.slice(11, 22)
+                : activeInnings.bowlers;
 
-              <div className="rounded-xl border border-white/10 bg-[#172033] p-4">
-                <h3 className="font-display text-sm font-bold text-slate-100">
-                  {activeInnings.bowlingTeamName} (Bowling &amp; Field XI)
-                </h3>
-                <ul className="mt-3 space-y-2">
-                  {activeInnings.bowlers.map((bw) => (
-                    <li
-                      key={bw.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#111827] px-3 py-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <PlayerAvatarBadge name={bw.name} accentColor="#a855f7" isBowler />
-                        <div className="min-w-0">
-                          <div className="truncate font-bold text-slate-100">{bw.name}</div>
-                          <span className="text-[10px] font-semibold uppercase text-slate-400">
-                            {bw.role.replace('_', ' ')}
+            const renderStatus = (p: (typeof battingXI)[number], isBowlingTeam: boolean) => {
+              if (activeInnings.striker?.id === p.id) {
+                return <span className="text-[#b8f550]">Batting * · {p.runs} ({p.ballsFaced})</span>;
+              }
+              if (activeInnings.nonStriker?.id === p.id) {
+                return <span className="text-[#35c8e8]">Batting · {p.runs} ({p.ballsFaced})</span>;
+              }
+              if (activeInnings.currentBowler?.id === p.id) {
+                return (
+                  <span className="text-purple-300">
+                    Bowling * · {p.wicketsTaken}/{p.runsConceded} ({formatOvers(p.oversBowledBalls)})
+                  </span>
+                );
+              }
+              if (p.isOut) {
+                return <span className="text-rose-400">Out · {p.runs} ({p.ballsFaced})</span>;
+              }
+              if (isBowlingTeam && p.oversBowledBalls > 0) {
+                return (
+                  <span className="text-[#35c8e8]">
+                    {formatOvers(p.oversBowledBalls)}-{p.runsConceded}-{p.wicketsTaken}
+                  </span>
+                );
+              }
+              if (p.ballsFaced > 0) {
+                return <span className="text-slate-200">{p.runs} ({p.ballsFaced})</span>;
+              }
+              return <span className="text-slate-500">Ready · View Profile</span>;
+            };
+
+            return (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="rounded-xl border border-white/10 bg-[#172033] p-4">
+                  <h3 className="font-display text-sm font-bold text-slate-100">
+                    {activeInnings.battingTeamName} (Playing XI)
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Tap any player for full profile &amp; match stats
+                  </p>
+                  <ul className="mt-3 space-y-2">
+                    {battingXI.map((p) => (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSelectPlayer?.({
+                              player: p,
+                              teamName: battingTeamObj.name,
+                              teamShort: battingTeamObj.shortName,
+                              primaryColor: battingTeamObj.primaryColor,
+                              secondaryColor: battingTeamObj.secondaryColor,
+                              innings: activeInnings,
+                            })
+                          }
+                          className="flex w-full items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#111827] px-3 py-2 text-left text-xs transition hover:border-[#b8f550]/40 hover:bg-[#080d18]"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <PlayerAvatarBadge name={p.name} accentColor="#35c8e8" />
+                            <div className="min-w-0">
+                              <div className="truncate font-bold text-slate-100">{p.name}</div>
+                              <span className="text-[10px] font-semibold uppercase text-slate-400">
+                                {p.role.replace('_', ' ')}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-bold tabular-nums">
+                            {renderStatus(p, false)}
                           </span>
-                        </div>
-                      </div>
-                      <span className="shrink-0 font-bold text-[#35c8e8] tabular-nums">
-                        {formatOvers(bw.oversBowledBalls)}-{bw.runsConceded}-{bw.wicketsTaken}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-[#172033] p-4">
+                  <h3 className="font-display text-sm font-bold text-slate-100">
+                    {activeInnings.bowlingTeamName} (Playing XI)
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Tap any player for full profile &amp; match stats
+                  </p>
+                  <ul className="mt-3 space-y-2">
+                    {bowlingXI.map((bw) => (
+                      <li key={bw.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSelectPlayer?.({
+                              player: bw,
+                              teamName: bowlingTeamObj.name,
+                              teamShort: bowlingTeamObj.shortName,
+                              primaryColor: bowlingTeamObj.primaryColor,
+                              secondaryColor: bowlingTeamObj.secondaryColor,
+                              innings: activeInnings,
+                            })
+                          }
+                          className="flex w-full items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#111827] px-3 py-2 text-left text-xs transition hover:border-[#35c8e8]/40 hover:bg-[#080d18]"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <PlayerAvatarBadge
+                              name={bw.name}
+                              accentColor="#a855f7"
+                              isBowler={bw.role === 'BOWLER'}
+                            />
+                            <div className="min-w-0">
+                              <div className="truncate font-bold text-slate-100">{bw.name}</div>
+                              <span className="text-[10px] font-semibold uppercase text-slate-400">
+                                {bw.role.replace('_', ' ')}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-bold tabular-nums">
+                            {renderStatus(bw, true)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
 
         {/* Highlights Tab (Crickiz-style Key Match Moments) */}

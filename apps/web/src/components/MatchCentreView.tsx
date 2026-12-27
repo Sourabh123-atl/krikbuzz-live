@@ -8,6 +8,7 @@ import { PredictionPanel } from './PredictionPanel';
 import { FanChatPanel } from './FanChatPanel';
 import { AskMatchPanel } from './AskMatchPanel';
 import { LeaderboardPanel } from './LeaderboardPanel';
+import { PlayerProfileModal, type SelectedPlayerContext } from './PlayerProfileModal';
 import { useLiveMatch } from './useLiveMatch';
 import { AlertCircle, Bot, MessageSquare, Radio, RefreshCw, Sparkles, Trophy } from 'lucide-react';
 
@@ -34,6 +35,7 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
   } = useLiveMatch(matchId);
 
   const [mobileSection, setMobileSection] = useState<MobileSection>('feed');
+  const [selectedPlayer, setSelectedPlayer] = useState<SelectedPlayerContext | null>(null);
 
   const latestBall = balls[0] ?? null;
 
@@ -76,6 +78,7 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
               connectionState={connectionState}
               latestBall={latestBall}
               balls={balls}
+              onSelectPlayer={setSelectedPlayer}
             />
 
             {/* Broadcast Highlights Telemetry Strip */}
@@ -190,6 +193,7 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
                     hasMore={hasMoreBalls}
                     loadingOlder={loadingOlder}
                     onLoadOlder={() => void loadOlderBalls()}
+                    onSelectPlayer={setSelectedPlayer}
                   />
                 </div>
               </div>
@@ -222,6 +226,11 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
           </div>
         ) : null}
       </main>
+
+      <PlayerProfileModal
+        selected={selectedPlayer}
+        onClose={() => setSelectedPlayer(null)}
+      />
     </div>
   );
 }
