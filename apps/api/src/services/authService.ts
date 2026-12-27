@@ -84,9 +84,10 @@ export async function resolveAuthUser(req: Request): Promise<AuthUserDTO | null>
       id: session.user.id,
       username: session.user.username,
       displayName: session.user.displayName,
+      name: session.user.displayName,
       email: session.user.email,
       points: session.user.points,
-      role: session.user.role,
+      role: session.user.role === 'ADMIN' ? 'admin' : 'fan',
     };
   } catch {
     return null;

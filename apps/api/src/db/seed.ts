@@ -140,7 +140,7 @@ export async function ensureSeedData(): Promise<void> {
     }
   }
 
-  // 2. Ensure demo user exists (standard non-admin demo account)
+  // 2. Ensure demo fan and admin accounts exist
   const demoPasswordHash = await bcrypt.hash('CricketDemo2026!', 10);
   await prisma.user.upsert({
     where: { email: 'fan@krikbuzz.live' },
@@ -150,7 +150,21 @@ export async function ensureSeedData(): Promise<void> {
       displayName: 'Demo Fan',
       email: 'fan@krikbuzz.live',
       passwordHash: demoPasswordHash,
-      role: 'DEMO',
+      role: 'FAN',
+      points: 0,
+    },
+  });
+
+  const adminPasswordHash = await bcrypt.hash('CricketAdmin2026!', 10);
+  await prisma.user.upsert({
+    where: { email: 'admin@krikbuzz.live' },
+    update: {},
+    create: {
+      username: 'krikbuzz_admin',
+      displayName: 'Match Admin',
+      email: 'admin@krikbuzz.live',
+      passwordHash: adminPasswordHash,
+      role: 'ADMIN',
       points: 0,
     },
   });

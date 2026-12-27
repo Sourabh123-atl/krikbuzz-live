@@ -17,6 +17,20 @@ export const NEXT_OVER_OPTIONS: PredictionOption[] = [
   { key: 'WICKET_OVER', label: 'Wicket in Over', points: 50 },
 ];
 
+export const CONTRACT_BUCKET_OPTIONS: PredictionOption[] = [
+  { key: '0-5', label: '0-5 Runs', points: 10 },
+  { key: '6-10', label: '6-10 Runs', points: 10 },
+  { key: '11+', label: '11+ Runs', points: 10 },
+];
+
+const BUCKET_ORDER = ['0-5', '6-10', '11+'] as const;
+
+export function getBucketForRuns(runs: number): '0-5' | '6-10' | '11+' {
+  if (runs <= 5) return '0-5';
+  if (runs <= 10) return '6-10';
+  return '11+';
+}
+
 export function evaluateDeliveryOutcome(ball: {
   runsOffBat: number;
   extraType: 'NONE' | 'WIDE' | 'NO_BALL';
@@ -155,15 +169,23 @@ export async function ensureAndSettlePredictionsForBall(
       if (legalCount >= 6 || params.inningsCompleted) {
         const hadWicket = overBalls.some((b) => b.isWicket);
         const totalOverRuns = overBalls.reduce((sum, b) => sum + b.totalRuns, 0);
-        let winningOption = '0_6';
-        if (hadWicket) winningOption = 'WICKET_OVER';
-        else if (totalOverRuns >= 12) winningOption = '12_PLUS';
-        else if (totalOverRuns >= 7) winningOption = '7_11';
-
         const options = ow.optionsJson as unknown as PredictionOption[];
-        const reward = options.find((o) => o.key === winningOption)?.points ?? 25;
-        const settled = await settleWindow(tx, ow.id, winningOption, reward);
-        if (settled) leaderboardChanged = true;
+        const isBucketWindow = options.some((o) => o.key === '0-5');
+
+        if (isBucketWindow) {
+          const winningBucket = getBucketForRuns(totalOverRuns);
+          const settled = await settleBucketWindow(tx, ow.id, winningBucket);
+          if (settled) leaderboardChanged = true;
+        } else {
+          let winningOption = '0_6';
+          if (hadWicket) winningOption = 'WICKET_OVER';
+          else if (totalOverRuns >= 12) winningOption = '12_PLUS';
+          else if (totalOverRuns >= 7) winningOption = '7_11';
+
+          const reward = options.find((o) => o.key === winningOption)?.points ?? 25;
+          const settled = await settleWindow(tx, ow.id, winningOption, reward);
+          if (settled) leaderboardChanged = true;
+        }
       }
     }
   }
@@ -336,6 +358,62 @@ async function settleWindow(
       },
     });
     if (isCorrect) {
+      anyPointsAwarded = true;
+      await tx.user.update({
+        where: { id: pred.userId },
+        data: { points: { increment: pts } },
+      });
+    }
+  }
+
+  return anyPointsAwarded;
+}
+
+async function settleBucketWindow(
+  tx: Tx,
+  windowId: string,
+  winningBucket: '0-5' | '6-10' | '11+'
+): Promise<boolean> {
+  const now = new Date();
+  await tx.predictionWindow.update({
+    where: { id: windowId },
+    data: {
+      status: 'SETTLED',
+      winningOption: winningBucket,
+      settledAt: now,
+    },
+  });
+
+  const pendingPredictions = await tx.prediction.findMany({
+    where: { windowId, status: 'PENDING' },
+  });
+
+  const winIdx = BUCKET_ORDER.indexOf(winningBucket);
+  let anyPointsAwarded = false;
+
+  for (const pred of pendingPredictions) {
+    const pickIdx = BUCKET_ORDER.indexOf(pred.selectedOption as (typeof BUCKET_ORDER)[number]);
+    let pts = 0;
+    let status: 'CORRECT' | 'INCORRECT' = 'INCORRECT';
+
+    if (pickIdx === winIdx) {
+      pts = 10;
+      status = 'CORRECT';
+    } else if (pickIdx >= 0 && Math.abs(pickIdx - winIdx) === 1) {
+      pts = 3;
+      status = 'CORRECT';
+    }
+
+    await tx.prediction.update({
+      where: { id: pred.id },
+      data: {
+        status,
+        pointsAwarded: pts,
+        settledAt: now,
+      },
+    });
+
+    if (pts > 0) {
       anyPointsAwarded = true;
       await tx.user.update({
         where: { id: pred.userId },

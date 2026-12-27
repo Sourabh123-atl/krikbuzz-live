@@ -7,12 +7,12 @@ A mobile-first, real-time cricket match centre featuring an autonomous server-si
 ## Features
 
 - **Autonomous Always-Live Demo Match (`demo`)**: Generates realistic cricket deliveries every 2 seconds on the backend using a PostgreSQL-backed leader lease (`SimulatorLease`), independent of browser sessions. Handles 0, 1, 2, 3, 4, 6, wides, no-balls, wickets, strike rotation, bowler rotation, 1st-to-2nd innings chases, and continuous cycle looping.
-- **Zero-Gap Real-Time Delivery**: Events are committed atomically to PostgreSQL with a monotonic per-match `sequence` before broadcasting over Socket.IO. Reconnecting clients automatically replay all missed events via `match:subscribe` (`lastSequence`) or `GET /api/matches/demo/events?after=SEQUENCE`.
-- **Interactive Predictions**: Server-issued prediction windows for **Next Delivery**, **Next Over Runs**, and **Match Winner**, locked before outcomes are known, deduplicated per user/window, and settled automatically in the same DB transaction as the ball event.
+- **Zero-Gap Real-Time Delivery**: Events are committed atomically to PostgreSQL with a monotonic per-match `sequence` before broadcasting over both **native WebSockets (`/ws?matchId=demo&since=SEQ`)** and **Socket.IO**. Reconnecting clients automatically replay all missed events in strict ascending order via `/ws?matchId=demo&since=SEQ`, Socket.IO `match:subscribe`, or `GET /api/matches/demo/balls?since=SEQ` / `/api/matches/demo/events?after=SEQ`.
+- **Interactive Predictions**: Server-issued prediction windows for **Next Delivery**, **Next Over Runs** (including over-bucket predictions `0-5`, `6-10`, `11+` scored `10 pts` exact / `3 pts` adjacent), and **Match Winner**, locked before outcomes are known, deduplicated per user/over, and settled automatically in the same DB transaction as the ball event.
 - **Live Leaderboard**: Ranks users by points in PostgreSQL, updates over WebSockets upon settlement, highlights the signed-in fan, and displays a clean empty state before points are scored.
-- **Moderated Fan Chat**: Real-time match-room chat with guest read-only browsing, authenticated posting, 280-char limits, sliding-window rate limiting, XSS sanitization, idempotency-key deduplication on reconnect, and AI/keyword moderation.
-- **Ask the Match AI Assistant**: Grounded Q&A backed by Gemini or Groq (`GEMINI_API_KEY` / `GROQ_API_KEY`) using a backend-computed match snapshot, with a clearly labelled deterministic match-statistics fallback when no API key is configured.
-- **Broadcast Light UI**: Responsive from `360px` mobile (sticky bottom nav, swipeable match panels, compact scoreboard) to desktop multi-column broadcast layout, respecting `prefers-reduced-motion` and keyboard/screen-reader accessibility.
+- **Moderated Fan Chat**: Real-time match-room chat with guest read-only browsing, authenticated posting (`fan` & `admin` roles), 280-char limits, sliding-window rate limiting (`5 messages / 10 seconds`), XSS sanitization, idempotency-key deduplication on reconnect, and AI/keyword moderation returning HTTP `422` on abuse.
+- **Ask the Match & Non-Blocking AI Commentary**: Grounded Q&A backed by Gemini or Groq (`GEMINI_API_KEY` / `GROQ_API_KEY`) using a backend-computed match snapshot (answering top scorer, CRR/RRR, batters, wickets, and refusing out-of-scope questions), plus optional fire-and-forget 1-line AI ball commentary enrichment that never blocks live ball delivery.
+- **Broadcast Sports UI**: Dark navy broadcast theme (`#080D18`, `#111827`, `#B8F550`, `#35C8E8`) with custom stadium/crest artwork, CREX hero scoreboard, Pro Pitch Map & Wagon Wheel, interactive Game Progress & Manhattan chart, clickable player profile modal, responsive from `360px` mobile to desktop `xl` broadcast sidebar, respecting `prefers-reduced-motion` and keyboard/screen-reader accessibility.
 
 ---
 
@@ -134,24 +134,37 @@ What the automated suite verifies:
 
 ---
 
+## Live URLs
+- **Frontend (Vercel):** `https://krikbuzz-live-tawny.vercel.app` (with `/api/*` rewrites to the persistent backend)
+- **Unified Full-Stack Origin (Render — UI + REST API + Native `/ws` + Socket.IO):** `https://krikbuzz-live-7mvw.onrender.com`
+- **Health Endpoint:** `https://krikbuzz-live-7mvw.onrender.com/api/health`
+
 ## API & WebSocket Reference
 
 ### REST Endpoints
-- `GET  /health` — DB status, simulator lease state, AI provider mode, latest `demo` sequence
-- `POST /api/auth/register` — Register fan account (sets HTTP-only session cookie + returns bearer token)
-- `POST /api/auth/login` — Sign in with username/email + password
+- `GET  /health` & `GET /api/health` — Returns `{ status: "ok", database: "connected", demoMatch, simulatorLease, aiProvider }`
+- `POST /api/auth/signup` — Register `fan` account (`{ email, password, name }`) -> returns `{ token, user }` (`Bearer` token + HTTP-only cookie)
+- `POST /api/auth/register` — Register fan account (`{ username, displayName, email, password }`)
+- `POST /api/auth/login` — Sign in (`{ email, password }` or `{ identifier, password }`) -> returns `{ token, user }`
 - `POST /api/auth/logout` — Revoke session and clear cookie
-- `GET  /api/auth/me` — Current authenticated user profile & points
+- `GET  /api/auth/me` — Current authenticated user profile, role (`fan` | `admin`), & points
 - `GET  /api/matches` — List matches for Match Center overview
-- `GET  /api/matches/demo` — Full match snapshot (teams, innings, batters, bowlers, last 6 deliveries, recent balls, open prediction windows)
-- `GET  /api/matches/demo/balls?before=SEQ&limit=30` — Paginated older ball commentary
-- `GET  /api/matches/demo/events?after=SEQUENCE` — Missed event replay after a sequence number
-- `GET  /api/matches/demo/predictions` — Active cycle windows & user's prediction history
-- `POST /api/predictions` — Submit prediction (`windowId`, `selectedOption`, `idempotencyKey`)
-- `GET  /api/leaderboard` — Ranked predictors & current user's rank
-- `GET  /api/matches/demo/chat` — Recent match-room chat history
-- `POST /api/matches/demo/chat` — Post moderated chat message (`content`, `idempotencyKey`)
-- `POST /api/matches/demo/ask` — Ask the Match AI assistant (`question`)
+- `GET  /api/matches/:id` — Full match snapshot (teams, innings, batters, bowlers, last 6 deliveries, recent balls, open prediction windows)
+- `GET  /api/matches/:id/balls?since=SEQ` — Replay all deliveries strictly after `SEQ` in ascending order (`{ balls: [...] }`); also supports `?before=SEQ&limit=30` descending pagination
+- `GET  /api/matches/:id/events?after=SEQUENCE` — Missed event replay after a sequence number
+- `GET  /api/matches/:id/predictions` — Active cycle windows & user's prediction history
+- `POST /api/matches/:id/predictions` — Submit over-bucket prediction (`{ innings, over, bucket: "0-5" | "6-10" | "11+" }`); locks when over starts; 1 per fan per over; scored `10` pts exact / `3` pts adjacent
+- `POST /api/predictions` — Submit delivery/over/winner window pick (`windowId`, `selectedOption`, `idempotencyKey`)
+- `GET  /api/leaderboard` & `GET /api/matches/:id/leaderboard` — Ranked predictors & current user's rank
+- `GET  /api/matches/:id/chat` — Recent match-room chat history
+- `POST /api/matches/:id/chat` — Post moderated chat message (`{ text }` or `{ content, idempotencyKey }`; 5 msgs/10s rate limit; HTTP `422` on abusive content)
+- `POST /api/matches/:id/ask` — Ask the Match AI assistant (`{ question }` -> `{ answer, mode, computedStats }`)
+- `POST /api/matches/:id/simulate` — Admin-only (`role === "admin"`, `403` otherwise) manual simulation step returning the newly persisted ball event
+
+### Native WebSocket (`/ws`)
+- Connect to `wss://<host>/ws?matchId=demo&since=<seq>` (or `ws://localhost:4000/ws?matchId=demo&since=<seq>`).
+- When `since` is supplied, the server immediately replays all persisted deliveries with `sequence > since` in ascending order before streaming live deliveries.
+- Every ball message is JSON with `"type": "ball"` and monotonically increasing integer `"seq"` (plus full `BallEventDTO` fields). Any live delivery committed during replay is buffered and flushed without gaps or duplicates.
 
 ### Socket.IO Events
 - Client emits `match:subscribe` (`{ matchId, lastSequence }`) -> Server joins `match:{matchId}` room and emits `match:replay` (if `lastSequence > 0` and within window) or `match:snapshot`.

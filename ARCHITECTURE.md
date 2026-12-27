@@ -10,12 +10,12 @@ flowchart LR
     RestClient["REST Client (Snapshot & Replay Fallback)"]
   end
 
-  subgraph Backend["Persistent Node.js Service (Express + Socket.IO)"]
-    API["REST Controllers (Auth, Matches, Predictions, Chat, Ask)"]
+  subgraph Backend["Persistent Node.js Service (Express + Native /ws + Socket.IO)"]
+    API["REST Controllers (Auth/RBAC, Matches, Predictions, Chat, Ask, Admin Simulate)"]
     Sim["Autonomous Ball Simulator (2s interval)"]
-    PredEngine["Prediction Window & Settlement Engine"]
+    PredEngine["Prediction Window & Bucket Settlement Engine"]
     AI["AI Service (Gemini / Groq + Deterministic Fallback)"]
-    Bus["Realtime Event Bus + Socket.IO Rooms"]
+    Bus["Realtime Event Bus + Native /ws & Socket.IO Rooms"]
   end
 
   subgraph DB["Managed PostgreSQL (Prisma ORM)"]
@@ -89,7 +89,10 @@ sequenceDiagram
 ```
 
 - **Monotonic Uniqueness**: `BallEvent` enforces `@@unique([matchId, sequence])`.
-- **Gap Detection**: If a live `match:event` arrives with `event.sequence > lastSequence + 1` (e.g., transient packet drop), the client immediately calls `GET /api/matches/demo/events?after={lastSequence}` to backfill missing events or recover via a fresh snapshot.
+- **Dual Real-Time Replay (`/ws` + Socket.IO)**:
+  - Native WebSocket clients connecting to `/ws?matchId=demo&since=<seq>` first buffer any incoming `realtimeBus` events, query `BallEvent WHERE sequence > since ORDER BY sequence ASC`, stream all missed deliveries as `{ type: "ball", seq, ... }`, flush any buffered live balls with `seq > lastSentSeq`, and then stream live updates with zero gaps or duplicates.
+  - Socket.IO clients emit `match:subscribe { matchId, lastSequence }` and receive `match:replay` or `match:snapshot`.
+- **Gap Detection**: If a live event arrives with `seq > lastSequence + 1`, clients backfill immediately via `GET /api/matches/demo/balls?since={lastSequence}` or `/events?after={lastSequence}`.
 - **Heartbeat & Exponential Backoff**: Socket.IO uses `pingInterval: 10000` and `pingTimeout: 5000`, and the client adds application-level `client:ping` / `server:pong` measurements plus exponential reconnection (`800ms` to `10s`).
 
 ---
@@ -97,7 +100,7 @@ sequenceDiagram
 ## 5. Prediction Settlement
 
 1. **Next Delivery (`NEXT_DELIVERY`)**: Issued for `targetSequence = currentSeq + 3`, locked at `lockAtSequence = currentSeq + 2` (before the ball is bowled), and settled in the transaction that commits `targetSequence`.
-2. **Next Over (`NEXT_OVER`)**: Issued for `targetOver = currentCompletedOvers + 2`, locked when `currentCompletedOvers >= lockAtOver`, and settled when the 6th legal ball of `targetOver` commits (or expired if the innings ends before that over starts).
+2. **Next Over & Bucket Predictions (`NEXT_OVER`)**: Supports both UI range cards and contract bucket picks (`POST /api/matches/:id/predictions` with `{ innings, over, bucket: "0-5" | "6-10" | "11+" }`). Locks as soon as the over starts (before or on the 1st ball of that over) and settles upon over completion with **10 points for exact bucket** and **3 points for adjacent bucket** (`0-5` ↔ `6-10` ↔ `11+`).
 3. **Match Winner (`MATCH_WINNER`)**: Issued at cycle start, locked when the 2nd innings reaches 75% of `oversPerInnings`, and settled upon `MATCH_COMPLETE`.
 4. **Duplicate & Race Protection**: Enforced at database level via `@@unique([windowId, userId])` and optional `idempotencyKey @unique`, inside a transaction verifying `window.status === 'OPEN'`.
 
@@ -106,8 +109,9 @@ sequenceDiagram
 ## 6. AI Integration & Grounded Fallback
 
 - **Backend-Only Keys**: `GEMINI_API_KEY` or `GROQ_API_KEY` never leave the Express backend.
-- **Strict Grounding**: Before calling an LLM, `computeGroundedMatchStats` calculates exact numbers in TypeScript (score, CRR, target, RRR, runs in last 2 overs, active batters, current bowler, last wicket, last 12 deliveries) from PostgreSQL and instructs the model not to invent any stats.
-- **Deterministic Fallback**: When no API key is present or an upstream LLM call times out (>8s), `buildDeterministicAnswer` answers common cricket questions directly from the computed statistics and returns `mode: "deterministic-fallback"`.
+- **Strict Grounding & Out-of-Scope Refusal**: `computeGroundedMatchStats` calculates exact numbers in TypeScript (score, CRR, target, RRR, top scorer, best bowler, runs in last 2 overs, active batters, last wicket, batters/bowlers table, last 12 deliveries) from PostgreSQL and instructs the LLM not to invent stats. Out-of-scope questions (weather, player salaries, past tournaments) are refused cleanly.
+- **Non-Blocking Ball Commentary**: Deterministic 1-line broadcast templates commit synchronously with the ball so live fan-out stays well under 1s. When an AI key is configured, `enrichBallCommentaryAsync` runs fire-and-forget post-broadcast to generate 1-line LLM commentary strictly from that delivery's committed fields.
+- **Deterministic Fallback**: When no API key is present or an upstream LLM call times out (>8s), `buildDeterministicAnswer` answers cricket questions directly from stored DB statistics (`mode: "deterministic-fallback"`).
 
 ---
 

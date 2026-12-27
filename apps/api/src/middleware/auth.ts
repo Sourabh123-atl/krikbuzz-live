@@ -31,3 +31,29 @@ export function requireAuth(
   }
   next();
 }
+
+export function requireAdmin(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  if (!req.authUser) {
+    res.status(401).json({
+      error: {
+        code: 'UNAUTHORIZED',
+        message: 'Authentication required.',
+      },
+    });
+    return;
+  }
+  if (req.authUser.role !== 'admin') {
+    res.status(403).json({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'Admin role is required to perform this action.',
+      },
+    });
+    return;
+  }
+  next();
+}

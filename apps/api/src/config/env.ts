@@ -39,6 +39,9 @@ export const env = {
   CRICKET_PROVIDER: (process.env.CRICKET_PROVIDER || '') as '' | 'cricapi' | 'entitysport' | 'sportmonks',
   CRICKET_API_KEY: process.env.CRICKET_API_KEY || undefined,
   CRICKET_API_BASE_URL: process.env.CRICKET_API_BASE_URL || undefined,
+  FRONTEND_URL:
+    process.env.FRONTEND_URL ??
+    (process.env.NODE_ENV === 'production' ? 'https://krikbuzz-live-tawny.vercel.app' : ''),
 };
 
 if (!env.DATABASE_URL) {

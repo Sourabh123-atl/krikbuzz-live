@@ -1,14 +1,18 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import {
   askMatchSchema,
+  contractPredictionSchema,
   createChatSchema,
   sanitizeUserText,
   type PredictionOption,
 } from '@krikbuzz/shared';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 import {
   attachAuthUser,
+  requireAdmin,
   requireAuth,
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
@@ -20,18 +24,21 @@ import {
 import { askMatchAssistant, moderateChatContent } from '../services/aiService.js';
 import { realtimeBus } from '../services/realtimeBus.js';
 import { fetchExternalLiveMatches } from '../services/cricketProvider.js';
+import { CONTRACT_BUCKET_OPTIONS } from '../services/predictionService.js';
+import { stepMatchSimulation } from '../services/ballSimulator.js';
+import { getLeaderboardEntries } from './predictions.js';
 
 export const matchesRouter = Router();
 
 const chatLimiter = rateLimit({
-  windowMs: 15 * 1000,
-  max: 8,
+  windowMs: 10 * 1000,
+  max: 5,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     error: {
       code: 'RATE_LIMITED',
-      message: 'You are sending messages too fast. Please wait a few seconds.',
+      message: 'Rate limit exceeded: maximum 5 chat messages per 10 seconds.',
     },
   },
 });
@@ -117,15 +124,50 @@ matchesRouter.get('/:matchId', attachAuthUser, async (req: AuthenticatedRequest,
 matchesRouter.get('/:matchId/balls', async (req, res, next) => {
   try {
     const matchId = String(req.params.matchId);
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 30)));
-    const beforeSeq = req.query.before ? Number(req.query.before) : undefined;
-    const cycleId = typeof req.query.cycleId === 'string' ? req.query.cycleId : undefined;
-
+    const sinceRaw = req.query.since;
     const match = await prisma.match.findUnique({ where: { id: matchId } });
     if (!match) {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Match not found.' } });
       return;
     }
+
+    if (sinceRaw !== undefined) {
+      const since = Number(sinceRaw);
+      if (!Number.isFinite(since) || since < 0) {
+        res.status(400).json({
+          error: { code: 'VALIDATION_ERROR', message: 'Query parameter "since" must be a non-negative integer.' },
+        });
+        return;
+      }
+
+      const rows = await prisma.ballEvent.findMany({
+        where: {
+          matchId,
+          sequence: { gt: since },
+        },
+        orderBy: { sequence: 'asc' },
+        take: 500,
+      });
+
+      const balls = rows.map((row) => {
+        const dto = mapBallEventToDTO(row);
+        return {
+          ...dto,
+          type: 'ball' as const,
+          seq: dto.sequence,
+        };
+      });
+
+      res.json({
+        balls,
+        latestSequence: match.latestSequence,
+      });
+      return;
+    }
+
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 30)));
+    const beforeSeq = req.query.before ? Number(req.query.before) : undefined;
+    const cycleId = typeof req.query.cycleId === 'string' ? req.query.cycleId : undefined;
 
     const where: Record<string, unknown> = { matchId };
     if (cycleId) {
@@ -144,7 +186,14 @@ matchesRouter.get('/:matchId/balls', async (req, res, next) => {
     });
 
     const hasMore = rows.length > limit;
-    const items = rows.slice(0, limit).map(mapBallEventToDTO);
+    const items = rows.slice(0, limit).map((row) => {
+      const dto = mapBallEventToDTO(row);
+      return {
+        ...dto,
+        type: 'ball' as const,
+        seq: dto.sequence,
+      };
+    });
     const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].sequence : null;
 
     res.json({
@@ -285,6 +334,227 @@ matchesRouter.get('/:matchId/predictions', attachAuthUser, async (req: Authentic
   }
 });
 
+matchesRouter.post(
+  '/:matchId/predictions',
+  attachAuthUser,
+  requireAuth,
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const matchId = String(req.params.matchId);
+      const parsed = contractPredictionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: parsed.error.issues[0]?.message ?? 'Invalid prediction payload.',
+            details: parsed.error.flatten(),
+          },
+        });
+        return;
+      }
+
+      const { innings, over, bucket } = parsed.data;
+      const user = req.authUser!;
+
+      const match = await prisma.match.findUnique({ where: { id: matchId } });
+      if (!match || !match.activeCycleId) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Active match not found.' } });
+        return;
+      }
+      if (over > match.oversPerInnings) {
+        res.status(400).json({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Over must be between 1 and ${match.oversPerInnings}.`,
+          },
+        });
+        return;
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        const cycle = await tx.matchCycle.findUnique({
+          where: { id: match.activeCycleId! },
+          include: { innings: true },
+        });
+        if (!cycle || cycle.status !== 'LIVE') {
+          return { errorStatus: 409 as const, code: 'MATCH_CLOSED', message: 'Match cycle is not live.' };
+        }
+
+        if (innings < cycle.currentInningsNumber) {
+          return {
+            errorStatus: 409 as const,
+            code: 'OVER_LOCKED',
+            message: `Innings ${innings} has already completed.`,
+          };
+        }
+
+        const existingInn = cycle.innings.find((i) => i.inningsNumber === innings);
+        if (existingInn) {
+          if (existingInn.status === 'COMPLETED') {
+            return {
+              errorStatus: 409 as const,
+              code: 'OVER_LOCKED',
+              message: `Innings ${innings} has already completed.`,
+            };
+          }
+          const overAlreadyStarted = await tx.ballEvent.findFirst({
+            where: {
+              cycleId: cycle.id,
+              inningsNumber: innings,
+              overNumber: over,
+              eventType: 'BALL',
+            },
+          });
+          const completedOvers = Math.floor(existingInn.legalBalls / 6);
+          if (overAlreadyStarted || over <= completedOvers) {
+            return {
+              errorStatus: 409 as const,
+              code: 'OVER_LOCKED',
+              message: `Over ${over} in Innings ${innings} has already started and is locked.`,
+            };
+          }
+        }
+
+        const bucketTitle = `Over ${over} Bucket · Innings ${innings}`;
+        let window = await tx.predictionWindow.findFirst({
+          where: {
+            matchId,
+            cycleId: cycle.id,
+            kind: 'NEXT_OVER',
+            targetInnings: innings,
+            targetOver: over,
+            title: bucketTitle,
+          },
+        });
+
+        if (!window) {
+          window = await tx.predictionWindow.create({
+            data: {
+              matchId,
+              cycleId: cycle.id,
+              cycleNumber: cycle.cycleNumber,
+              kind: 'NEXT_OVER',
+              title: bucketTitle,
+              description: `Predict runs bucket (0-5, 6-10, 11+) for Innings ${innings}, Over ${over}.`,
+              targetInnings: innings,
+              targetOver: over,
+              lockAtOver: Math.max(0, over - 1),
+              status: 'OPEN',
+              optionsJson: CONTRACT_BUCKET_OPTIONS as unknown as Prisma.InputJsonValue,
+            },
+          });
+        } else if (window.status !== 'OPEN') {
+          return {
+            errorStatus: 409 as const,
+            code: 'OVER_LOCKED',
+            message: `Prediction window for Over ${over} is locked.`,
+          };
+        }
+
+        const existingPick = await tx.prediction.findUnique({
+          where: {
+            windowId_userId: {
+              windowId: window.id,
+              userId: user.id,
+            },
+          },
+        });
+        if (existingPick) {
+          return {
+            errorStatus: 409 as const,
+            code: 'DUPLICATE_PREDICTION',
+            message: 'You have already submitted a prediction for this over.',
+          };
+        }
+
+        const pred = await tx.prediction.create({
+          data: {
+            windowId: window.id,
+            userId: user.id,
+            selectedOption: bucket,
+            status: 'PENDING',
+          },
+        });
+
+        return { pred, window };
+      });
+
+      if ('errorStatus' in result && result.errorStatus) {
+        res.status(result.errorStatus).json({
+          error: { code: result.code, message: result.message },
+        });
+        return;
+      }
+
+      res.status(201).json({
+        prediction: {
+          id: result.pred!.id,
+          windowId: result.window!.id,
+          innings,
+          over,
+          bucket,
+          selectedOption: bucket,
+          status: result.pred!.status,
+          pointsAwarded: result.pred!.pointsAwarded,
+          createdAt: result.pred!.createdAt.toISOString(),
+        },
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        res.status(409).json({
+          error: {
+            code: 'DUPLICATE_PREDICTION',
+            message: 'You have already submitted a prediction for this over.',
+          },
+        });
+        return;
+      }
+      next(err);
+    }
+  }
+);
+
+matchesRouter.get('/:matchId/leaderboard', attachAuthUser, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const entries = await getLeaderboardEntries(30);
+    res.json({
+      entries,
+      leaderboard: entries,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.post(
+  '/:matchId/simulate',
+  attachAuthUser,
+  requireAdmin,
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const matchId = String(req.params.matchId);
+      const match = await prisma.match.findUnique({ where: { id: matchId } });
+      if (!match) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Match not found.' } });
+        return;
+      }
+
+      const simResult = await stepMatchSimulation(matchId);
+      res.status(200).json({
+        ball: {
+          ...simResult.event,
+          type: 'ball',
+          seq: simResult.event.sequence,
+        },
+        seq: simResult.event.sequence,
+        leaderboardUpdated: simResult.leaderboardUpdated,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 matchesRouter.get('/:matchId/chat', async (req, res, next) => {
   try {
     const matchId = String(req.params.matchId);
@@ -339,7 +609,7 @@ matchesRouter.post(
         return;
       }
 
-      const cleanContent = sanitizeUserText(parsed.data.content);
+      const cleanContent = sanitizeUserText(parsed.data.text ?? parsed.data.content ?? '');
       if (!cleanContent) {
         res.status(400).json({
           error: { code: 'VALIDATION_ERROR', message: 'Message cannot be empty.' },
@@ -347,9 +617,12 @@ matchesRouter.post(
         return;
       }
 
+      const idempotencyKey =
+        parsed.data.idempotencyKey ?? `chat-${req.authUser!.id}-${crypto.randomUUID()}`;
+
       // Check idempotency key first to avoid duplicate sends on reconnect
       const existing = await prisma.chatMessage.findUnique({
-        where: { idempotencyKey: parsed.data.idempotencyKey },
+        where: { idempotencyKey },
       });
       if (existing) {
         res.status(200).json({
@@ -388,7 +661,7 @@ matchesRouter.post(
           displayName: user.displayName,
           content: cleanContent,
           moderated: moderation.method === 'ai',
-          idempotencyKey: parsed.data.idempotencyKey,
+          idempotencyKey,
         },
       });
 

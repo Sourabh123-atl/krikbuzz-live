@@ -1,11 +1,20 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
-import { SOCKET_EVENTS } from '@krikbuzz/shared';
+import { WebSocketServer, WebSocket } from 'ws';
+import { SOCKET_EVENTS, type BallEventDTO } from '@krikbuzz/shared';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { buildMatchSnapshot, mapBallEventToDTO } from '../services/snapshotService.js';
 import { realtimeBus, type RealtimeMatchUpdate } from '../services/realtimeBus.js';
 import { getLeaderboardEntries } from '../routes/predictions.js';
+
+function formatWsBallMessage(event: BallEventDTO): string {
+  return JSON.stringify({
+    ...event,
+    type: 'ball',
+    seq: event.sequence,
+  });
+}
 
 export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
   const io = new SocketIOServer(httpServer, {
@@ -16,6 +25,87 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
     pingInterval: 10000,
     pingTimeout: 5000,
     transports: ['websocket', 'polling'],
+  });
+
+  // Native WebSocket hub at /ws?matchId=<id>&since=<seq>
+  const wss = new WebSocketServer({ noServer: true });
+  const wsSubscribers = new Map<string, Set<WebSocket>>();
+  const wsPendingBuffer = new WeakMap<WebSocket, BallEventDTO[]>();
+  const wsReplayDone = new WeakSet<WebSocket>();
+
+  httpServer.on('upgrade', (req, socket, head) => {
+    try {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      if (url.pathname === '/ws') {
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          wss.emit('connection', ws, req);
+        });
+      }
+    } catch {
+      socket.destroy();
+    }
+  });
+
+  wss.on('connection', async (ws, req) => {
+    const url = new URL(req.url ?? '/ws', 'http://localhost');
+    const matchId = url.searchParams.get('matchId') || 'demo';
+    const sinceParam = url.searchParams.get('since');
+    const since = sinceParam !== null ? Math.max(0, Number(sinceParam) || 0) : null;
+
+    let roomSet = wsSubscribers.get(matchId);
+    if (!roomSet) {
+      roomSet = new Set<WebSocket>();
+      wsSubscribers.set(matchId, roomSet);
+    }
+    roomSet.add(ws);
+    wsPendingBuffer.set(ws, []);
+
+    const heartbeat = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.ping();
+      }
+    }, 20_000);
+
+    ws.on('close', () => {
+      clearInterval(heartbeat);
+      wsSubscribers.get(matchId)?.delete(ws);
+    });
+
+    try {
+      let lastSentSeq = since ?? 0;
+
+      if (since !== null) {
+        const missedRows = await prisma.ballEvent.findMany({
+          where: {
+            matchId,
+            sequence: { gt: since },
+          },
+          orderBy: { sequence: 'asc' },
+          take: 500,
+        });
+
+        for (const row of missedRows) {
+          if (ws.readyState !== WebSocket.OPEN) break;
+          const dto = mapBallEventToDTO(row);
+          ws.send(formatWsBallMessage(dto));
+          if (dto.sequence > lastSentSeq) lastSentSeq = dto.sequence;
+        }
+      }
+
+      // Flush any live events buffered during async DB replay without duplicates
+      const buffered = wsPendingBuffer.get(ws) ?? [];
+      for (const ev of buffered) {
+        if (ev.sequence > lastSentSeq && ws.readyState === WebSocket.OPEN) {
+          ws.send(formatWsBallMessage(ev));
+          lastSentSeq = ev.sequence;
+        }
+      }
+      wsPendingBuffer.delete(ws);
+      wsReplayDone.add(ws);
+    } catch (err) {
+      console.error('[ws] Replay error:', err);
+      wsReplayDone.add(ws);
+    }
   });
 
   io.on('connection', (socket) => {
@@ -88,6 +178,20 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
       openWindows: update.openWindows,
     });
 
+    // Fan out to native /ws clients
+    const subscribers = wsSubscribers.get(update.matchId);
+    if (subscribers && subscribers.size > 0) {
+      const payload = formatWsBallMessage(update.event);
+      for (const client of subscribers) {
+        if (client.readyState !== WebSocket.OPEN) continue;
+        if (!wsReplayDone.has(client)) {
+          wsPendingBuffer.get(client)?.push(update.event);
+        } else {
+          client.send(payload);
+        }
+      }
+    }
+
     if (update.leaderboardUpdated) {
       try {
         const entries = await getLeaderboardEntries(30);
@@ -100,6 +204,15 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
 
   const onChatMessage = (msg: { matchId: string }) => {
     io.to(`match:${msg.matchId}`).emit(SOCKET_EVENTS.CHAT_MESSAGE, msg);
+    const subscribers = wsSubscribers.get(msg.matchId);
+    if (subscribers && subscribers.size > 0) {
+      const payload = JSON.stringify({ type: 'chat', ...msg });
+      for (const client of subscribers) {
+        if (client.readyState === WebSocket.OPEN && wsReplayDone.has(client)) {
+          client.send(payload);
+        }
+      }
+    }
   };
 
   realtimeBus.on('match:update', onMatchUpdate);

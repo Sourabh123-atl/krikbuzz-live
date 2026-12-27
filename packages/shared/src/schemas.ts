@@ -15,14 +15,32 @@ export const registerSchema = z.object({
   email: z.string().trim().email('Valid email is required').max(120),
   password: z
     .string()
-    .min(8, 'Password must be at least 8 characters')
+    .min(6, 'Password must be at least 6 characters')
     .max(100, 'Password is too long'),
 });
 
-export const loginSchema = z.object({
-  identifier: z.string().trim().min(1, 'Username or email is required').max(120),
-  password: z.string().min(1, 'Password is required').max(100),
+export const signupSchema = z.object({
+  email: z.string().trim().email('Valid email is required').max(120),
+  password: z
+    .string()
+    .min(6, 'Password must be at least 6 characters')
+    .max(100, 'Password is too long'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Name is required')
+    .max(60, 'Name is too long'),
 });
+
+export const loginSchema = z
+  .object({
+    identifier: z.string().trim().max(120).optional(),
+    email: z.string().trim().max(120).optional(),
+    password: z.string().min(1, 'Password is required').max(100),
+  })
+  .refine((d) => Boolean((d.identifier && d.identifier.length > 0) || (d.email && d.email.length > 0)), {
+    message: 'Email or username is required',
+  });
 
 export const createPredictionSchema = z.object({
   windowId: z.string().min(1, 'Prediction window ID is required'),
@@ -30,14 +48,21 @@ export const createPredictionSchema = z.object({
   idempotencyKey: z.string().min(8).max(128).optional(),
 });
 
-export const createChatSchema = z.object({
-  content: z
-    .string()
-    .trim()
-    .min(1, 'Message cannot be empty')
-    .max(280, 'Message cannot exceed 280 characters'),
-  idempotencyKey: z.string().min(8).max(128),
+export const contractPredictionSchema = z.object({
+  innings: z.coerce.number().int().min(1).max(2),
+  over: z.coerce.number().int().min(1).max(20),
+  bucket: z.enum(['0-5', '6-10', '11+']),
 });
+
+export const createChatSchema = z
+  .object({
+    content: z.string().trim().max(280, 'Message cannot exceed 280 characters').optional(),
+    text: z.string().trim().max(280, 'Message cannot exceed 280 characters').optional(),
+    idempotencyKey: z.string().min(4).max(128).optional(),
+  })
+  .refine((d) => Boolean((d.content && d.content.length > 0) || (d.text && d.text.length > 0)), {
+    message: 'Message text cannot be empty',
+  });
 
 export const askMatchSchema = z.object({
   question: z

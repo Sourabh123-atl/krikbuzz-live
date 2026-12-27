@@ -15,6 +15,7 @@ export function createApp() {
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      contentSecurityPolicy: false,
     })
   );
 
@@ -34,7 +35,7 @@ export function createApp() {
   app.use(express.json({ limit: '64kb' }));
   app.use(cookieParser());
 
-  app.get('/health', async (_req, res) => {
+  const healthHandler = async (_req: Request, res: Response) => {
     try {
       await prisma.$queryRaw`SELECT 1`;
       const demo = await prisma.match.findUnique({
@@ -72,12 +73,59 @@ export function createApp() {
         message: err instanceof Error ? err.message : 'Health check failed',
       });
     }
-  });
+  };
+
+  app.get('/health', healthHandler);
+  app.get('/api/health', healthHandler);
 
   app.use('/api/auth', authRouter);
   app.use('/api/matches', matchesRouter);
   app.use('/api/predictions', predictionsRouter);
   app.use('/api/leaderboard', leaderboardRouter);
+
+  // Optional unified-origin UI proxy when FRONTEND_URL is set (allows single-origin Web + /api + /ws)
+  if (env.FRONTEND_URL && env.FRONTEND_URL !== 'none') {
+    const targetBase = env.FRONTEND_URL.replace(/\/+$/, '');
+    app.use(async (req, res, next) => {
+      if (
+        (req.method !== 'GET' && req.method !== 'HEAD') ||
+        req.path.startsWith('/api') ||
+        req.path.startsWith('/health') ||
+        req.path.startsWith('/socket.io') ||
+        req.path.startsWith('/ws') ||
+        req.get('x-krikbuzz-proxy')
+      ) {
+        next();
+        return;
+      }
+
+      try {
+        const upstream = await fetch(`${targetBase}${req.originalUrl}`, {
+          method: req.method,
+          headers: {
+            'x-krikbuzz-proxy': '1',
+            accept: req.get('accept') ?? '*/*',
+          },
+          redirect: 'manual',
+        });
+        res.status(upstream.status);
+        const ct = upstream.headers.get('content-type');
+        const cc = upstream.headers.get('cache-control');
+        const loc = upstream.headers.get('location');
+        if (ct) res.setHeader('Content-Type', ct);
+        if (cc) res.setHeader('Cache-Control', cc);
+        if (loc) res.setHeader('Location', loc);
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        res.send(buf);
+      } catch {
+        next();
+      }
+    });
+  }
 
   app.use((_req, res) => {
     res.status(404).json({

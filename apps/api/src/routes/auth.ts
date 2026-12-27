@@ -1,6 +1,7 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { loginSchema, registerSchema, sanitizeUserText } from '@krikbuzz/shared';
+import { loginSchema, registerSchema, sanitizeUserText, signupSchema } from '@krikbuzz/shared';
 import { prisma } from '../db/prisma.js';
 import {
   createUserSession,
@@ -66,7 +67,7 @@ authRouter.post('/register', authLimiter, async (req, res, next) => {
         displayName,
         email,
         passwordHash,
-        role: 'USER',
+        role: 'FAN',
       },
     });
 
@@ -76,11 +77,74 @@ authRouter.post('/register', authLimiter, async (req, res, next) => {
         id: user.id,
         username: user.username,
         displayName: user.displayName,
+        name: user.displayName,
         email: user.email,
         points: user.points,
-        role: user.role,
+        role: 'fan',
       },
       token,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/signup', authLimiter, async (req, res, next) => {
+  try {
+    const parsed = signupSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: parsed.error.issues[0]?.message ?? 'Invalid signup payload.',
+          details: parsed.error.flatten(),
+        },
+      });
+      return;
+    }
+
+    const email = parsed.data.email.toLowerCase();
+    const displayName = sanitizeUserText(parsed.data.name) || 'Cricket Fan';
+    const existingEmail = await prisma.user.findUnique({ where: { email } });
+    if (existingEmail) {
+      res.status(409).json({
+        error: {
+          code: 'CONFLICT',
+          message: 'An account with this email already exists.',
+        },
+      });
+      return;
+    }
+
+    const baseSlug = email
+      .split('@')[0]
+      .replace(/[^a-zA-Z0-9_]/g, '_')
+      .slice(0, 14) || 'fan';
+    const username = `${baseSlug}_${crypto.randomBytes(3).toString('hex')}`;
+    const passwordHash = await hashPassword(parsed.data.password);
+
+    const user = await prisma.user.create({
+      data: {
+        username,
+        displayName,
+        email,
+        passwordHash,
+        role: 'FAN',
+      },
+    });
+
+    const token = await createUserSession(user.id, req, res);
+    res.status(201).json({
+      token,
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        name: user.displayName,
+        email: user.email,
+        points: user.points,
+        role: 'fan',
+      },
     });
   } catch (err) {
     next(err);
@@ -101,7 +165,7 @@ authRouter.post('/login', authLimiter, async (req, res, next) => {
       return;
     }
 
-    const identifier = parsed.data.identifier.trim().toLowerCase();
+    const identifier = (parsed.data.email ?? parsed.data.identifier ?? '').trim().toLowerCase();
     const user = await prisma.user.findFirst({
       where: {
         OR: [{ email: identifier }, { username: identifier }],
@@ -124,9 +188,10 @@ authRouter.post('/login', authLimiter, async (req, res, next) => {
         id: user.id,
         username: user.username,
         displayName: user.displayName,
+        name: user.displayName,
         email: user.email,
         points: user.points,
-        role: user.role,
+        role: user.role === 'ADMIN' ? 'admin' : 'fan',
       },
       token,
     });

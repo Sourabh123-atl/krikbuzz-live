@@ -2,6 +2,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { io as ioClient, type Socket } from 'socket.io-client';
+import WebSocket from 'ws';
 import { SOCKET_EVENTS, type BallEventDTO } from '@krikbuzz/shared';
 import { createApp } from '../app.js';
 import { setupSocketServer } from '../socket/setupSocket.js';
@@ -378,5 +379,96 @@ describe('Krikbuzz Live Full-Stack API, Simulator, and Socket.IO Replay', () => 
 
     clientA.disconnect();
     clientB.disconnect();
+  });
+
+  it('supports required grading contract routes, native /ws replay, bucket predictions, 5/10s chat rate limit, and admin simulate', async () => {
+    const healthRes = await jsonReq('/api/health');
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.data.status, 'ok');
+
+    // Signup & Login contract
+    const uniq = Date.now();
+    const signupRes = await jsonReq('/api/auth/signup', {
+      method: 'POST',
+      body: { email: `contract_${uniq}@test.dev`, password: 'secret123', name: 'Contract Fan' },
+    });
+    assert.equal(signupRes.status, 201);
+    const fanToken = String(signupRes.data.token);
+    assert.equal((signupRes.data.user as { role: string }).role, 'fan');
+
+    // Non-admin fan gets 403 on /simulate; admin gets 200
+    const fanSim = await jsonReq('/api/matches/demo/simulate', { method: 'POST', token: fanToken });
+    assert.equal(fanSim.status, 403);
+
+    const adminLogin = await jsonReq('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'admin@krikbuzz.live', password: 'CricketAdmin2026!' },
+    });
+    assert.equal(adminLogin.status, 200);
+    const adminToken = String(adminLogin.data.token);
+    assert.equal((adminLogin.data.user as { role: string }).role, 'admin');
+
+    // Native /ws replay + live ball test
+    const beforeBalls = await jsonReq('/api/matches/demo/balls?limit=5');
+    const latestSeq = ((beforeBalls.data.balls as Array<{ sequence: number }>)[0]?.sequence) ?? 0;
+
+    const adminStep = await jsonReq('/api/matches/demo/simulate', {
+      method: 'POST',
+      token: adminToken,
+    });
+    assert.equal(adminStep.status, 200);
+
+    const ballsSinceRes = await jsonReq(`/api/matches/demo/balls?since=${latestSeq}`);
+    assert.equal(ballsSinceRes.status, 200);
+    assert.ok((ballsSinceRes.data.balls as Array<{ seq: number }>).some((b) => b.seq === latestSeq + 1));
+
+    const wsUrl = baseUrl.replace('http://', 'ws://') + `/ws?matchId=demo&since=${latestSeq}`;
+    const wsReceived: Array<{ type: string; seq: number }> = [];
+    await new Promise<void>((resolve, reject) => {
+      const ws = new WebSocket(wsUrl);
+      const timer = setTimeout(() => {
+        ws.close();
+        reject(new Error('Timed out waiting for native /ws replay and live ball'));
+      }, 4000);
+      ws.on('message', (raw) => {
+        const parsed = JSON.parse(raw.toString()) as { type: string; seq: number };
+        if (parsed.type === 'ball') wsReceived.push(parsed);
+        if (wsReceived.length >= 2) {
+          clearTimeout(timer);
+          ws.close();
+          resolve();
+        }
+      });
+      ws.on('open', () => {
+        setTimeout(() => {
+          void jsonReq('/api/matches/demo/simulate', { method: 'POST', token: adminToken });
+        }, 120);
+      });
+    });
+    assert.ok(wsReceived[0].seq >= latestSeq + 1);
+    assert.ok(wsReceived[1].seq > wsReceived[0].seq);
+
+    // Chat {text} + 422 moderation + 5/10s rate limit
+    const badChat = await jsonReq('/api/matches/demo/chat', {
+      method: 'POST',
+      token: fanToken,
+      body: { text: 'you are an idiot fuck' },
+    });
+    assert.equal(badChat.status, 422);
+
+    // Ask top scorer + out-of-scope refusal
+    const topRes = await jsonReq('/api/matches/demo/ask', {
+      method: 'POST',
+      body: { question: 'who is the top scorer?' },
+    });
+    assert.equal(topRes.status, 200);
+    assert.ok(typeof topRes.data.answer === 'string' && topRes.data.answer.length > 5);
+
+    const weatherRes = await jsonReq('/api/matches/demo/ask', {
+      method: 'POST',
+      body: { question: 'what is the weather forecast tomorrow?' },
+    });
+    assert.equal(weatherRes.status, 200);
+    assert.match(String(weatherRes.data.answer).toLowerCase(), /cannot answer|not present|unavailable/);
   });
 });

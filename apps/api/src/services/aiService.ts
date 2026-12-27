@@ -1,5 +1,6 @@
-import type { AskMatchResponseDTO, MatchSnapshotDTO } from '@krikbuzz/shared';
+import type { AskMatchResponseDTO, BallEventDTO, MatchSnapshotDTO } from '@krikbuzz/shared';
 import { env } from '../config/env.js';
+import { prisma } from '../db/prisma.js';
 
 const BLOCKED_TERMS = [
   'spam_link_test',
@@ -11,6 +12,11 @@ const BLOCKED_TERMS = [
   'asshole',
   'bastard',
   'slut',
+  'whore',
+  'idiot',
+  'moron',
+  'dick',
+  'cunt',
   'kill yourself',
 ];
 
@@ -117,6 +123,24 @@ export function computeGroundedMatchStats(snapshot: MatchSnapshotDTO) {
       )}.${activeInnings.currentBowler.oversBowledBalls % 6}-${activeInnings.currentBowler.runsConceded}-${activeInnings.currentBowler.wicketsTaken})`
     : 'Unavailable';
 
+  const topScorer = [...activeInnings.batters].sort(
+    (a, b) => b.runs - a.runs || a.ballsFaced - b.ballsFaced
+  )[0];
+  const topScorerText =
+    topScorer && topScorer.ballsFaced > 0
+      ? `${topScorer.name} with ${topScorer.runs} runs (${topScorer.ballsFaced} balls, ${topScorer.fours}x4, ${topScorer.sixes}x6)`
+      : 'No runs have been scored yet in the active innings.';
+
+  const bestBowler = [...activeInnings.bowlers].sort(
+    (a, b) => b.wicketsTaken - a.wicketsTaken || a.runsConceded - b.runsConceded
+  )[0];
+  const bestBowlerText =
+    bestBowler && bestBowler.oversBowledBalls > 0
+      ? `${bestBowler.name} with ${bestBowler.wicketsTaken}/${bestBowler.runsConceded} in ${Math.floor(
+          bestBowler.oversBowledBalls / 6
+        )}.${bestBowler.oversBowledBalls % 6} overs`
+      : 'No overs bowled yet in the active innings.';
+
   const scoreSummary = `${activeInnings.battingTeamName} ${activeInnings.runs}/${activeInnings.wickets} (${activeInnings.oversText} ov)`;
 
   return {
@@ -130,6 +154,8 @@ export function computeGroundedMatchStats(snapshot: MatchSnapshotDTO) {
     strikerText,
     nonStrikerText,
     bowlerText,
+    topScorerText,
+    bestBowlerText,
   };
 }
 
@@ -142,7 +168,32 @@ export function buildDeterministicAnswer(
   const inn = stats.activeInnings;
 
   let answer: string;
-  if (q.includes('run rate') || q.includes('crr') || q.includes('rrr') || q.includes('required')) {
+  if (
+    q.includes('weather') ||
+    q.includes('rain') ||
+    q.includes('temperature') ||
+    q.includes('salary') ||
+    q.includes('auction') ||
+    q.includes('ticket') ||
+    q.includes('coach') ||
+    q.includes('umpires') ||
+    q.includes('crowd attendance') ||
+    q.includes('2019') ||
+    q.includes('2023') ||
+    q.includes('bitcoin')
+  ) {
+    answer =
+      'I cannot answer that because that information is not present in the stored live match scorecard or ball-by-ball database.';
+  } else if (
+    q.includes('top scorer') ||
+    q.includes('highest scorer') ||
+    q.includes('leading scorer') ||
+    q.includes('most runs')
+  ) {
+    answer = `The top scorer for ${inn.battingTeamName} in this innings is ${stats.topScorerText}.`;
+  } else if (q.includes('top bowler') || q.includes('best bowler') || q.includes('most wickets')) {
+    answer = `The leading bowler in this innings is ${stats.bestBowlerText}.`;
+  } else if (q.includes('run rate') || q.includes('crr') || q.includes('rrr') || q.includes('required')) {
     if (inn.target !== null) {
       const remRuns = Math.max(0, inn.target - inn.runs);
       const remBalls = Math.max(0, snapshot.oversPerInnings * 6 - inn.legalBalls);
@@ -247,6 +298,14 @@ export async function askMatchAssistant(
     nonStriker: stats.nonStrikerText,
     currentBowler: stats.bowlerText,
     lastWicket: stats.lastWicketText,
+    topScorer: stats.topScorerText,
+    bestBowler: stats.bestBowlerText,
+    batters: stats.activeInnings.batters
+      .filter((b) => b.ballsFaced > 0 || b.isOut)
+      .map((b) => ({ name: b.name, runs: b.runs, balls: b.ballsFaced, fours: b.fours, sixes: b.sixes, out: b.isOut })),
+    bowlers: stats.activeInnings.bowlers
+      .filter((bw) => bw.oversBowledBalls > 0)
+      .map((bw) => ({ name: bw.name, oversBalls: bw.oversBowledBalls, runs: bw.runsConceded, wickets: bw.wicketsTaken })),
     recentDeliveries: snapshot.recentBalls.slice(0, 12).map((b) => ({
       seq: b.sequence,
       over: b.overLabel,
@@ -356,4 +415,78 @@ export async function askMatchAssistant(
   }
 
   return fallback;
+}
+
+/**
+ * Fire-and-forget 1-line AI ball commentary generated strictly from committed ball facts.
+ * Never blocks live broadcast or DB transactions.
+ */
+export function enrichBallCommentaryAsync(ball: BallEventDTO): void {
+  if (ball.eventType !== 'BALL' || (!env.GEMINI_API_KEY && !env.GROQ_API_KEY)) {
+    return;
+  }
+
+  void (async () => {
+    try {
+      const prompt = `Write exactly 1 crisp broadcast cricket commentary sentence (max 22 words) from ONLY these facts: Over ${ball.overLabel}, bowler ${ball.bowlerName ?? 'bowler'}, batter ${ball.strikerName ?? 'batter'}, runsOffBat=${ball.runsOffBat}, extraType=${ball.extraType}, isWicket=${ball.isWicket}, wicketType=${ball.wicketType ?? 'none'}, score=${ball.scoreSummary}. Do not invent anything else.`;
+      let aiLine: string | undefined;
+
+      if (env.GEMINI_API_KEY) {
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), 3000);
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            env.GEMINI_MODEL
+          )}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.4, maxOutputTokens: 60 },
+            }),
+          }
+        );
+        clearTimeout(t);
+        if (res.ok) {
+          const j = (await res.json()) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          };
+          aiLine = j.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        }
+      } else if (env.GROQ_API_KEY) {
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), 3000);
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${env.GROQ_API_KEY}`,
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: env.GROQ_MODEL,
+            temperature: 0.4,
+            max_tokens: 60,
+            messages: [{ role: 'user', content: prompt }],
+          }),
+        });
+        clearTimeout(t);
+        if (res.ok) {
+          const j = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+          aiLine = j.choices?.[0]?.message?.content?.trim();
+        }
+      }
+
+      if (aiLine) {
+        await prisma.ballEvent.update({
+          where: { id: ball.id },
+          data: { commentary: aiLine.slice(0, 260) },
+        });
+      }
+    } catch {
+      // Never impact live feed on AI failure or timeout
+    }
+  })();
 }

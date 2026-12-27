@@ -14,6 +14,7 @@ import {
 } from './predictionService.js';
 import { getOpenPredictionWindowsForMatch, mapBallEventToDTO } from './snapshotService.js';
 import { realtimeBus } from './realtimeBus.js';
+import { enrichBallCommentaryAsync } from './aiService.js';
 
 export interface SimulatedDeliveryInput {
   runsOffBat: 0 | 1 | 2 | 3 | 4 | 6;
@@ -731,6 +732,7 @@ export async function stepMatchSimulation(
       openWindows: txResult.openWindows,
       leaderboardUpdated: txResult.leaderboardUpdated,
     });
+    enrichBallCommentaryAsync(ev);
   }
 
   return {

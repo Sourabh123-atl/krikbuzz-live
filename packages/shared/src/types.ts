@@ -185,9 +185,10 @@ export interface AuthUserDTO {
   id: string;
   username: string;
   displayName: string;
+  name?: string;
   email: string;
   points: number;
-  role: 'USER' | 'DEMO';
+  role: 'fan' | 'admin';
 }
 
 export interface AskMatchResponseDTO {
