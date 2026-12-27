@@ -3,6 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import type { BallEventDTO, InningsSnapshot, MatchSnapshotDTO } from '@krikbuzz/shared';
 
+const TEAM_CREST_MAP: Record<string, string> = {
+  MUM: '/images/crest-mum.jpg',
+  BLR: '/images/crest-blr.jpg',
+};
+
 export function TeamCrest({
   shortName,
   primaryColor,
@@ -16,30 +21,34 @@ export function TeamCrest({
 }) {
   const dims =
     size === 'lg'
-      ? 'h-14 w-14 text-sm'
+      ? 'h-14 w-14 text-sm rounded-2xl'
       : size === 'sm'
-        ? 'h-8 w-8 text-[10px]'
-        : 'h-11 w-11 text-xs';
+        ? 'h-9 w-9 text-[10px] rounded-xl'
+        : 'h-11 w-11 text-xs rounded-2xl';
+
+  const crestSrc = TEAM_CREST_MAP[shortName];
+  if (crestSrc) {
+    return (
+      <div
+        className={`relative shrink-0 overflow-hidden bg-slate-900 shadow-lg ring-2 ring-white/25 ${dims}`}
+      >
+        <img
+          src={crestSrc}
+          alt={`${shortName} team crest`}
+          className="h-full w-full object-cover"
+        />
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center rounded-2xl font-display font-extrabold tracking-tight text-white shadow-lg ring-2 ring-white/30 ${dims}`}
+      className={`relative flex shrink-0 items-center justify-center font-display font-extrabold tracking-tight text-white shadow-md ring-2 ring-white/25 ${dims}`}
       style={{
         background: `linear-gradient(135deg, ${primaryColor} 0%, ${secondaryColor} 100%)`,
       }}
       aria-hidden="true"
     >
-      <svg
-        viewBox="0 0 40 40"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-25"
-        fill="none"
-      >
-        <path
-          d="M20 3L34 9V20C34 28.5 27.8 34.8 20 37C12.2 34.8 6 28.5 6 20V9L20 3Z"
-          stroke="white"
-          strokeWidth="2.2"
-        />
-      </svg>
       <span className="relative z-10">{shortName}</span>
     </div>
   );
@@ -133,7 +142,7 @@ export function playBroadcastChime(kind: 'FOUR' | 'SIX' | 'WICKET') {
       osc.stop(now + i * 0.08 + 0.26);
     });
   } catch {
-    // Ignore autoplay/audio restriction errors
+    // Ignore autoplay restrictions
   }
 }
 
@@ -170,7 +179,6 @@ export function ManhattanChart({
 
   const maxRuns = Math.max(12, ...overs.map(([, v]) => v.runs));
 
-  // Cumulative worm points
   let cumulative = 0;
   const wormPoints = overs.map(([overNum, stat], idx) => {
     cumulative += stat.runs;
@@ -180,15 +188,14 @@ export function ManhattanChart({
 
   return (
     <div className="space-y-4">
-      {/* Manhattan Bar Chart */}
-      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-sm font-bold text-slate-900">
               Manhattan Over-by-Over Runs
             </h3>
             <p className="text-xs text-slate-500">
-              Recent overs (Innings {inningsNumber}) · Lime gradient = 12+ big over
+              Recent overs (Innings {inningsNumber}) · Lime = 12+ big over
             </p>
           </div>
           <span className="rounded-full bg-electric-100 px-2.5 py-0.5 text-[11px] font-bold text-electric-700">
@@ -217,15 +224,15 @@ export function ManhattanChart({
                   {stat.runs}
                 </span>
                 <div
-                  className={`w-full max-w-[26px] rounded-t-lg transition-all ${
+                  className={`w-full max-w-[26px] rounded-t-md transition-all ${
                     isBigOver
-                      ? 'bg-gradient-to-t from-electric-600 to-limeaccent-500'
-                      : 'bg-gradient-to-t from-electric-600 to-vivid-500'
+                      ? 'bg-gradient-to-t from-emerald-600 to-limeaccent-400'
+                      : 'bg-electric-600'
                   }`}
                   style={{ height: `${pct}%` }}
                   aria-label={`Over ${overNum}: ${stat.runs} runs, ${stat.wickets} wickets`}
                 />
-                <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
                   O{overNum}
                 </span>
               </div>
@@ -234,12 +241,11 @@ export function ManhattanChart({
         </div>
       </div>
 
-      {/* Cumulative Run Worm SVG */}
       {wormPoints.length >= 2 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display text-sm font-bold text-slate-900">
-              Scoring Worm (Recent Over Progression)
+              Scoring Worm (Over Progression)
             </h3>
             <span className="text-xs font-bold text-vivid-700 tabular-nums">
               +{cumulative} runs in window
@@ -251,18 +257,11 @@ export function ManhattanChart({
             role="img"
             aria-label="Cumulative scoring worm chart"
           >
-            <defs>
-              <linearGradient id="worm-grad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#2563eb" />
-                <stop offset="60%" stopColor="#7c3aed" />
-                <stop offset="100%" stopColor="#84cc16" />
-              </linearGradient>
-            </defs>
             <line x1="10" y1="75" x2="310" y2="75" stroke="#e2e8f0" strokeWidth="1" />
             <line x1="10" y1="42" x2="310" y2="42" stroke="#f1f5f9" strokeDasharray="3 3" strokeWidth="1" />
             <polyline
               fill="none"
-              stroke="url(#worm-grad)"
+              stroke="#2563eb"
               strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -277,7 +276,7 @@ export function ManhattanChart({
             {wormPoints.map((p) => {
               const x = 14 + (p.idx / (wormPoints.length - 1)) * 292;
               const y = 74 - (p.cumulative / maxCum) * 60;
-              return <circle key={p.overNum} cx={x} cy={y} r="3.2" fill="#2563eb" />;
+              return <circle key={p.overNum} cx={x} cy={y} r="3.5" fill="#7c3aed" />;
             })}
           </svg>
         </div>
@@ -299,20 +298,20 @@ export function PitchVisualizer({
   const last6Runs = recentShots.slice(-6).reduce((s, b) => s + b.totalRuns, 0);
   const momentumLabel =
     last6Runs >= 14
-      ? { text: 'Blazing Momentum', tone: 'bg-limeaccent-100 text-limeaccent-700 border-limeaccent-500/40' }
+      ? { text: 'Blazing Run Flow', tone: 'bg-limeaccent-100 text-limeaccent-700 border-limeaccent-500/40' }
       : last6Runs <= 4 && recentShots.length >= 4
         ? { text: 'Tight Bowling Squeeze', tone: 'bg-vivid-100 text-vivid-700 border-vivid-300' }
         : { text: 'Balanced Battle', tone: 'bg-electric-50 text-electric-700 border-electric-200' };
 
   return (
-    <div className="rounded-2xl border border-electric-200/70 bg-gradient-to-br from-white via-electric-50/40 to-vivid-50/40 p-4 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="font-display text-sm font-bold text-slate-900">
-            Live Wagon-Wheel &amp; Ground Radar
+            Live Wagon-Wheel &amp; Turf Radar
           </h3>
           <p className="text-xs text-slate-500">
-            Last {recentShots.length || 0} deliveries mapped · Bright dot = latest shot
+            Last {recentShots.length || 0} deliveries plotted on mowed turf · Bright dot = latest shot
           </p>
         </div>
         <span
@@ -323,102 +322,68 @@ export function PitchVisualizer({
       </div>
 
       <div className="mt-3 flex flex-col items-center gap-4 sm:flex-row">
-        <svg
-          viewBox="0 0 180 156"
-          className="h-40 w-44 shrink-0"
-          role="img"
-          aria-label="Cricket ground wagon wheel showing last 12 deliveries"
-        >
-          <defs>
-            <radialGradient id="turf-grad" cx="50%" cy="50%" r="55%">
-              <stop offset="0%" stopColor="#16a34a" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#15803d" stopOpacity="0.08" />
-            </radialGradient>
-          </defs>
-          {/* Stadium Outer Ring */}
-          <ellipse
-            cx="90"
-            cy="78"
-            rx="82"
-            ry="68"
-            fill="url(#turf-grad)"
-            stroke="#22c55e"
-            strokeWidth="2"
+        {/* Real Top-Down Turf Artwork + SVG Wagon-Wheel Overlay */}
+        <div className="relative aspect-square h-44 w-44 shrink-0 overflow-hidden rounded-2xl border-2 border-emerald-900/20 bg-emerald-950 shadow-md">
+          <img
+            src="/images/cricket-field.jpg"
+            alt="Top-down cricket field turf"
+            className="h-full w-full object-cover"
           />
-          {/* 30-yard Inner Circle */}
-          <ellipse
-            cx="90"
-            cy="78"
-            rx="47"
-            ry="38"
-            fill="none"
-            stroke="#16a34a"
-            strokeOpacity="0.45"
-            strokeDasharray="4 3"
-          />
-          {/* Pitch */}
-          <rect
-            x="83"
-            y="58"
-            width="14"
-            height="40"
-            rx="3"
-            fill="#fde68a"
-            stroke="#d97706"
-            strokeWidth="1.2"
-          />
-          <circle cx="90" cy="65" r="2.2" fill="#0f172a" />
-          <circle cx="90" cy="91" r="2.2" fill="#0f172a" />
-
-          {/* Multi-delivery Wagon Wheel lines */}
-          {recentShots.map((b, idx) => {
-            const isLatest = idx === recentShots.length - 1;
-            const angleDeg = ((b.sequence * 57) % 320) - 160;
-            const rad = (angleDeg * Math.PI) / 180;
-            const dist = b.isSix
-              ? 74
-              : b.isBoundary
-                ? 68
-                : b.runsOffBat >= 2
-                  ? 44
-                  : b.runsOffBat === 1
-                    ? 28
-                    : 14;
-            const endX = 90 + Math.sin(rad) * dist;
-            const endY = 76 - Math.cos(rad) * dist * 0.78;
-            const color = b.isWicket
-              ? '#e11d48'
-              : b.isSix
-                ? '#84cc16'
+          <svg
+            viewBox="0 0 180 180"
+            className="absolute inset-0 h-full w-full"
+            role="img"
+            aria-label="Wagon wheel shot vectors over cricket field"
+          >
+            {recentShots.map((b, idx) => {
+              const isLatest = idx === recentShots.length - 1;
+              const angleDeg = ((b.sequence * 57) % 320) - 160;
+              const rad = (angleDeg * Math.PI) / 180;
+              const dist = b.isSix
+                ? 76
                 : b.isBoundary
-                  ? '#2563eb'
-                  : b.extraType !== 'NONE'
-                    ? '#7c3aed'
-                    : '#64748b';
+                  ? 68
+                  : b.runsOffBat >= 2
+                    ? 44
+                    : b.runsOffBat === 1
+                      ? 28
+                      : 12;
+              const endX = 90 + Math.sin(rad) * dist;
+              const endY = 82 - Math.cos(rad) * dist;
+              const color = b.isWicket
+                ? '#f43f5e'
+                : b.isSix
+                  ? '#a3e635'
+                  : b.isBoundary
+                    ? '#38bdf8'
+                    : b.extraType !== 'NONE'
+                      ? '#c084fc'
+                      : '#ffffff';
 
-            return (
-              <g key={b.sequence} opacity={isLatest ? 1 : 0.42}>
-                <line
-                  x1="90"
-                  y1="66"
-                  x2={endX}
-                  y2={endY}
-                  stroke={color}
-                  strokeWidth={isLatest ? 3.2 : 1.6}
-                  strokeLinecap="round"
-                />
-                <circle
-                  cx={endX}
-                  cy={endY}
-                  r={isLatest ? 5 : 2.4}
-                  fill={color}
-                  stroke={isLatest ? '#ffffff' : 'none'}
-                  strokeWidth={isLatest ? 1.5 : 0}
-                />
-              </g>
-            );
-          })}
-        </svg>
+              return (
+                <g key={b.sequence} opacity={isLatest ? 1 : 0.52}>
+                  <line
+                    x1="90"
+                    y1="78"
+                    x2={endX}
+                    y2={endY}
+                    stroke={color}
+                    strokeWidth={isLatest ? 3.2 : 1.7}
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    cx={endX}
+                    cy={endY}
+                    r={isLatest ? 5 : 2.5}
+                    fill={color}
+                    stroke="#0f172a"
+                    strokeWidth={isLatest ? 1.4 : 0.6}
+                  />
+                </g>
+              );
+            })}
+          </svg>
+        </div>
 
         <div className="grid flex-1 grid-cols-2 gap-2 text-xs">
           <div className="rounded-xl border border-slate-200 bg-white p-2.5">
@@ -443,16 +408,16 @@ export function PitchVisualizer({
           </div>
           <div className="col-span-2 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-slate-600">
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-electric-600" /> 4s
+              <span className="h-2.5 w-2.5 rounded-full bg-sky-400" /> 4s
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-limeaccent-500" /> 6s
+              <span className="h-2.5 w-2.5 rounded-full bg-limeaccent-400" /> 6s
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-600" /> Wicket
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Wicket
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-vivid-600" /> Extra
+              <span className="h-2.5 w-2.5 rounded-full bg-purple-400" /> Extra
             </span>
             {activeInnings && (
               <span className="ml-auto font-bold text-slate-800 tabular-nums">

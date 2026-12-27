@@ -87,15 +87,18 @@ export function ScoreboardHero({
     <section
       aria-label="Live Match Scoreboard"
       key={latestBall?.sequence ?? 0}
-      className={`relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#081530] via-[#102654] to-[#1e1b4b] p-4 text-white shadow-2xl shadow-electric-700/15 sm:p-6 ${flashClass}`}
+      className={`relative overflow-hidden rounded-3xl bg-[#07142c] p-4 text-white shadow-2xl shadow-slate-900/20 sm:p-6 ${flashClass}`}
     >
-      <div
+      {/* Real Twilight Stadium Broadcast Backdrop */}
+      <img
+        src="/images/stadium-hero.jpg"
+        alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-electric-500/25 blur-3xl"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 -left-16 h-60 w-60 rounded-full bg-vivid-500/25 blur-3xl"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#07142c]/95 via-[#0f244f]/82 to-[#1c1a47]/92"
       />
 
       <p className="visually-hidden" aria-live="polite" aria-atomic="true">

@@ -17,11 +17,8 @@ html {
 }
 
 body {
-  background-color: var(--kb-canvas);
-  background-image:
-    radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.08), transparent 36%),
-    radial-gradient(circle at 88% 4%, rgba(124, 58, 237, 0.07), transparent 34%),
-    radial-gradient(circle at 50% 100%, rgba(132, 204, 22, 0.05), transparent 40%);
+  background-color: #f3f6fb;
+  background-image: linear-gradient(180deg, #eaf0fa 0%, #f3f6fb 260px);
   color: #0f172a;
   min-height: 100dvh;
   overflow-x: clip;

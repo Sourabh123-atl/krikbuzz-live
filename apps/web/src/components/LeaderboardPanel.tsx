@@ -2,7 +2,6 @@
 
 import React from 'react';
 import type { LeaderboardEntryDTO } from '@krikbuzz/shared';
-import { Award, Trophy } from 'lucide-react';
 import { useAuth } from './AuthProvider';
 
 interface LeaderboardPanelProps {
@@ -16,13 +15,16 @@ export function LeaderboardPanel({ entries, currentUserRank }: LeaderboardPanelP
   return (
     <section
       aria-label="Prediction Leaderboard"
-      className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5"
+      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
     >
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-limeaccent-100 text-limeaccent-700">
-            <Trophy className="h-4 w-4" aria-hidden="true" />
-          </span>
+        <div className="flex items-center gap-2.5">
+          <img
+            src="/images/cricket-trophy.jpg"
+            alt=""
+            aria-hidden="true"
+            className="h-9 w-9 rounded-xl border border-slate-200 object-cover"
+          />
           <div>
             <h2 className="font-display text-base font-bold text-slate-900">Leaderboard</h2>
             <p className="text-xs text-slate-500">Top predictors across live cycles</p>
@@ -36,9 +38,13 @@ export function LeaderboardPanel({ entries, currentUserRank }: LeaderboardPanelP
       </div>
 
       {entries.length === 0 ? (
-        <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center">
-          <Award className="mx-auto h-8 w-8 text-vivid-500" aria-hidden="true" />
-          <h3 className="mt-2 font-display text-sm font-bold text-slate-900">
+        <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center">
+          <img
+            src="/images/cricket-trophy.jpg"
+            alt="Championship cricket trophy"
+            className="mx-auto h-20 w-20 rounded-2xl border border-slate-200 object-cover shadow-sm"
+          />
+          <h3 className="mt-3 font-display text-sm font-bold text-slate-900">
             No settled scores yet
           </h3>
           <p className="mt-1 text-xs text-slate-500">

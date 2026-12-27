@@ -57,9 +57,19 @@ export default function MatchesPage() {
         {featured && (
           <section
             aria-label="Featured Live Broadcast"
-            className="mt-5 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b1b3a] via-[#152d5e] to-[#1e1b4b] p-5 text-white shadow-xl sm:p-7"
+            className="relative mt-5 overflow-hidden rounded-3xl bg-[#07142c] p-5 text-white shadow-xl sm:p-7"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <img
+              src="/images/stadium-hero.jpg"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#07142c]/92 via-[#0f244f]/80 to-[#1c1a47]/92"
+            />
+            <div className="relative flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
                 <Radio className="h-3.5 w-3.5 animate-live-dot" aria-hidden="true" />
                 {featured.status} · {featured.format}
@@ -70,7 +80,7 @@ export default function MatchesPage() {
               </span>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-12 md:items-center">
+            <div className="relative mt-5 grid grid-cols-1 gap-4 md:grid-cols-12 md:items-center">
               <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 md:col-span-4">
                 <TeamCrest
                   shortName={featured.homeTeam.shortName}

@@ -44,11 +44,11 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
   return (
     <section
       aria-label="Ask the Match AI Assistant"
-      className="rounded-3xl border border-electric-200/80 bg-gradient-to-br from-white via-electric-50/40 to-vivid-50/40 p-4 shadow-sm sm:p-5"
+      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-electric-600 to-vivid-600 text-white shadow-sm">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-electric-600 text-white shadow-sm">
             <Bot className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
