@@ -30,6 +30,7 @@ export function useLiveMatch(matchId = 'demo') {
   const [loadingOlder, setLoadingOlder] = useState(false);
 
   const lastSequenceRef = useRef<number>(0);
+  const activeCycleIdRef = useRef<string>('');
   const socketRef = useRef<Socket | null>(null);
   const userPickMapRef = useRef<Map<string, PredictionWindowDTO['userPick']>>(new Map());
 
@@ -48,8 +49,13 @@ export function useLiveMatch(matchId = 'demo') {
         try {
           const replay = await api.getEventsAfter(matchId, lastSequenceRef.current);
           if (replay.snapshot) {
+            activeCycleIdRef.current = replay.snapshot.cycleId;
             setSnapshot(replay.snapshot);
-            setBalls(replay.snapshot.recentBalls);
+            setBalls(
+              replay.snapshot.recentBalls.filter(
+                (b) => b.cycleId === replay.snapshot!.cycleId
+              )
+            );
             lastSequenceRef.current = replay.snapshot.latestSequence;
             return;
           }
@@ -63,24 +69,47 @@ export function useLiveMatch(matchId = 'demo') {
 
       lastSequenceRef.current = Math.max(lastSequenceRef.current, maxSeq);
 
-      setBalls((prev) => {
-        const seen = new Set(prev.map((b) => b.sequence));
-        const fresh = sorted.filter((b) => !seen.has(b.sequence));
-        if (fresh.length === 0) return prev;
-        return [...fresh.reverse(), ...prev].sort((a, b) => b.sequence - a.sequence);
-      });
-
       // Refresh authoritative snapshot so batter/bowler/scorecard stats stay 100% accurate
       try {
         const snapRes = await api.getMatch(matchId);
-        setSnapshot(snapRes.match);
-        setWindows(snapRes.match.openWindows);
+        const nextSnap = snapRes.match;
+        const cycleChanged =
+          Boolean(activeCycleIdRef.current) &&
+          nextSnap.cycleId !== activeCycleIdRef.current;
+        activeCycleIdRef.current = nextSnap.cycleId;
+        setSnapshot(nextSnap);
+        setWindows(nextSnap.openWindows);
         lastSequenceRef.current = Math.max(
           lastSequenceRef.current,
-          snapRes.match.latestSequence
+          nextSnap.latestSequence
         );
+
+        if (cycleChanged) {
+          // Isolate new match cycle cleanly so previous cycle balls never mix with new 0.0 balls
+          setBalls(
+            nextSnap.recentBalls.filter((b) => b.cycleId === nextSnap.cycleId)
+          );
+          setHasMoreBalls(nextSnap.recentBalls.length >= 25);
+        } else {
+          setBalls((prev) => {
+            const seen = new Set(prev.map((b) => b.sequence));
+            const fresh = sorted.filter(
+              (b) => b.cycleId === nextSnap.cycleId && !seen.has(b.sequence)
+            );
+            const activePrev = prev.filter((b) => b.cycleId === nextSnap.cycleId);
+            if (fresh.length === 0 && activePrev.length === prev.length) return prev;
+            return [...fresh.reverse(), ...activePrev].sort(
+              (a, b) => b.sequence - a.sequence
+            );
+          });
+        }
       } catch {
-        // Ignore transient poll hiccup
+        setBalls((prev) => {
+          const seen = new Set(prev.map((b) => b.sequence));
+          const fresh = sorted.filter((b) => !seen.has(b.sequence));
+          if (fresh.length === 0) return prev;
+          return [...fresh.reverse(), ...prev].sort((a, b) => b.sequence - a.sequence);
+        });
       }
     },
     [matchId]
@@ -96,8 +125,13 @@ export function useLiveMatch(matchId = 'demo') {
         api.getLeaderboard(),
       ]);
 
+      activeCycleIdRef.current = matchRes.match.cycleId;
       setSnapshot(matchRes.match);
-      setBalls(matchRes.match.recentBalls);
+      setBalls(
+        matchRes.match.recentBalls.filter(
+          (b) => b.cycleId === matchRes.match.cycleId
+        )
+      );
       setWindows(matchRes.match.openWindows);
       for (const w of matchRes.match.openWindows) {
         if (w.userPick) userPickMapRef.current.set(w.id, w.userPick);
@@ -177,8 +211,9 @@ export function useLiveMatch(matchId = 'demo') {
     });
 
     socket.on(SOCKET_EVENTS.MATCH_SNAPSHOT, (snap: MatchSnapshotDTO) => {
+      activeCycleIdRef.current = snap.cycleId;
       setSnapshot(snap);
-      setBalls(snap.recentBalls);
+      setBalls(snap.recentBalls.filter((b) => b.cycleId === snap.cycleId));
       setWindows(snap.openWindows);
       lastSequenceRef.current = snap.latestSequence;
       setConnectionState('live');

@@ -176,4 +176,27 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ question }),
     }),
+
+  getExternalLiveMatches: () =>
+    apiFetch<{
+      configured: boolean;
+      provider: string | null;
+      lastSyncedAt: string | null;
+      cached: boolean;
+      error: string | null;
+      requiredEnvVars: string[];
+      fixtures: Array<{
+        externalId: string;
+        provider: string;
+        name: string;
+        matchType: string;
+        statusText: string;
+        venue: string;
+        dateTimeGmt: string;
+        matchStarted: boolean;
+        matchEnded: boolean;
+        teams: string[];
+        scores: Array<{ inning: string; runs: number; wickets: number; overs: number }>;
+      }>;
+    }>('/api/matches/external/live'),
 };

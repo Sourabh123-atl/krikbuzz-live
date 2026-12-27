@@ -75,6 +75,7 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
               snapshot={snapshot}
               connectionState={connectionState}
               latestBall={latestBall}
+              balls={balls}
             />
 
             {/* Broadcast Highlights Telemetry Strip */}

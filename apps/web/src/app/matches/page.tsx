@@ -3,13 +3,16 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { MatchListItemDTO } from '@krikbuzz/shared';
-import { Activity, ArrowRight, MapPin, Radio } from 'lucide-react';
+import { Activity, ArrowRight, Globe2, MapPin, Radio } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { TeamCrest } from '@/components/CricketVisuals';
 import { api } from '@/lib/api';
 
 export default function MatchesPage() {
   const [matches, setMatches] = useState<MatchListItemDTO[]>([]);
+  const [externalFeed, setExternalFeed] = useState<Awaited<
+    ReturnType<typeof api.getExternalLiveMatches>
+  > | null>(null);
   const [filter, setFilter] = useState<'ALL' | 'LIVE' | 'UPCOMING' | 'COMPLETED'>('ALL');
   const [loading, setLoading] = useState(true);
 
@@ -27,6 +30,12 @@ export default function MatchesPage() {
         });
     };
     load();
+    api
+      .getExternalLiveMatches()
+      .then((ext) => {
+        if (active) setExternalFeed(ext);
+      })
+      .catch(() => {});
     const timer = window.setInterval(load, 4000);
     return () => {
       active = false;
@@ -224,6 +233,81 @@ export default function MatchesPage() {
             ))
           )}
         </div>
+
+        {/* Real-World Cricket Provider Live Feed */}
+        <section aria-label="Real-World Cricket Feed" className="mt-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Globe2 className="h-5 w-5 text-electric-600" aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                World Cricket Feed (External Provider Adapter)
+              </h2>
+            </div>
+            {externalFeed?.configured ? (
+              <span className="rounded-full bg-limeaccent-100 px-3 py-1 text-xs font-bold text-limeaccent-700">
+                Connected: {externalFeed.provider}
+              </span>
+            ) : (
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
+                API Key Not Configured
+              </span>
+            )}
+          </div>
+
+          {!externalFeed?.configured ? (
+            <div className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
+              <p className="font-semibold text-slate-800">
+                Ready for real-world live matches (CricAPI, EntitySport, or Sportmonks).
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                To auto-discover real international, IPL, and domestic fixtures without fake scores, set{' '}
+                <code className="font-mono font-bold text-electric-700">CRICKET_PROVIDER</code> and{' '}
+                <code className="font-mono font-bold text-electric-700">CRICKET_API_KEY</code> on the backend service.
+              </p>
+            </div>
+          ) : externalFeed.error ? (
+            <div className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700">
+              Provider error: {externalFeed.error}
+            </div>
+          ) : externalFeed.fixtures.length === 0 ? (
+            <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
+              No active external matches returned by {externalFeed.provider} at this moment.
+            </div>
+          ) : (
+            <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {externalFeed.fixtures.map((fx) => (
+                <article
+                  key={fx.externalId}
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-electric-700">{fx.matchType}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                      {fx.matchStarted && !fx.matchEnded ? 'LIVE' : fx.matchEnded ? 'ENDED' : 'UPCOMING'}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 font-display text-sm font-bold text-slate-900">{fx.name}</h3>
+                  <p className="mt-1 text-xs text-slate-500">{fx.venue}</p>
+                  {fx.scores.length > 0 && (
+                    <div className="mt-3 space-y-1 text-xs font-bold text-slate-800 tabular-nums">
+                      {fx.scores.map((sc) => (
+                        <div key={sc.inning} className="flex justify-between">
+                          <span className="truncate pr-2 text-slate-600">{sc.inning}</span>
+                          <span>
+                            {sc.runs}/{sc.wickets} ({sc.overs})
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-3 border-t border-slate-100 pt-2 text-xs font-semibold text-electric-700">
+                    {fx.statusText}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       </main>
     </div>
   );

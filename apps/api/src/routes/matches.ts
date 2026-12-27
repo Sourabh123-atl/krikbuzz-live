@@ -19,6 +19,7 @@ import {
 } from '../services/snapshotService.js';
 import { askMatchAssistant, moderateChatContent } from '../services/aiService.js';
 import { realtimeBus } from '../services/realtimeBus.js';
+import { fetchExternalLiveMatches } from '../services/cricketProvider.js';
 
 export const matchesRouter = Router();
 
@@ -52,6 +53,15 @@ matchesRouter.get('/', async (_req, res, next) => {
   try {
     const matches = await listMatches();
     res.json({ matches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+matchesRouter.get('/external/live', async (_req, res, next) => {
+  try {
+    const feed = await fetchExternalLiveMatches();
+    res.json(feed);
   } catch (err) {
     next(err);
   }

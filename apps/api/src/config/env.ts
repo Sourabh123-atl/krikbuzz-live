@@ -36,6 +36,9 @@ export const env = {
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
   GROQ_API_KEY: process.env.GROQ_API_KEY || undefined,
   GROQ_MODEL: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+  CRICKET_PROVIDER: (process.env.CRICKET_PROVIDER || '') as '' | 'cricapi' | 'entitysport' | 'sportmonks',
+  CRICKET_API_KEY: process.env.CRICKET_API_KEY || undefined,
+  CRICKET_API_BASE_URL: process.env.CRICKET_API_BASE_URL || undefined,
 };
 
 if (!env.DATABASE_URL) {
