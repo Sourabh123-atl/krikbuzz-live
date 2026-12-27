@@ -145,15 +145,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (e.target === dialogRef.current) closeModal();
         }}
         aria-labelledby="auth-dialog-title"
-        className="w-[min(92vw,440px)] rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
+        className="w-[min(92vw,440px)] rounded-2xl border border-white/15 bg-[#111827] p-0 text-slate-100 shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
       >
         <div className="p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 id="auth-dialog-title" className="font-display text-xl font-bold text-slate-900">
+              <h2 id="auth-dialog-title" className="font-display text-xl font-bold text-slate-100">
                 {mode === 'login' ? 'Sign in to Krikbuzz Live' : 'Create Fan Account'}
               </h2>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-slate-400">
                 Lock live ball predictions, earn leaderboard points, and join fan chat.
               </p>
             </div>
@@ -161,13 +161,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={closeModal}
               aria-label="Close sign in dialog"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-slate-400 hover:bg-white/10 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mt-4 flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Authentication mode">
+          <div className="mt-4 flex rounded-xl bg-[#172033] p-1" role="tablist" aria-label="Authentication mode">
             <button
               type="button"
               role="tab"
@@ -178,8 +178,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }}
               className={`flex-1 rounded-lg py-2 text-sm font-semibold transition ${
                 mode === 'login'
-                  ? 'bg-white text-electric-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#b8f550] text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-100'
               }`}
             >
               Sign In
@@ -194,8 +194,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }}
               className={`flex-1 rounded-lg py-2 text-sm font-semibold transition ${
                 mode === 'register'
-                  ? 'bg-white text-electric-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#b8f550] text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-100'
               }`}
             >
               Register
@@ -205,7 +205,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           {error && (
             <div
               role="alert"
-              className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700"
+              className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm font-medium text-rose-300"
             >
               {error}
             </div>
@@ -215,7 +215,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             {mode === 'login' ? (
               <>
                 <div>
-                  <label htmlFor="auth-identifier" className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <label htmlFor="auth-identifier" className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
                     Username or Email
                   </label>
                   <input
@@ -226,11 +226,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder="demo_fan or fan@krikbuzz.live"
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-electric-500 focus:bg-white"
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#172033] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#b8f550]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="auth-password" className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <label htmlFor="auth-password" className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
                     Password
                   </label>
                   <input
@@ -241,7 +241,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-electric-500 focus:bg-white"
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#172033] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#b8f550]"
                   />
                 </div>
               </>
@@ -249,7 +249,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="reg-username" className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    <label htmlFor="reg-username" className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
                       Username
                     </label>
                     <input
@@ -260,11 +260,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="cricket_ace"
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-electric-500 focus:bg-white"
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#172033] px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#b8f550]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="reg-display" className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    <label htmlFor="reg-display" className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
                       Display Name
                     </label>
                     <input
@@ -275,12 +275,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Aarav K."
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-electric-500 focus:bg-white"
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#172033] px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#b8f550]"
                     />
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="reg-email" className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <label htmlFor="reg-email" className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
                     Email
                   </label>
                   <input
@@ -291,11 +291,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-electric-500 focus:bg-white"
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#172033] px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#b8f550]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="reg-password" className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <label htmlFor="reg-password" className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
                     Password
                   </label>
                   <span id="reg-pwd-hint" className="text-xs text-slate-500">
@@ -311,7 +311,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Create a strong password"
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-electric-500 focus:bg-white"
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#172033] px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#b8f550]"
                   />
                 </div>
               </>
@@ -320,7 +320,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-gradient-to-r from-electric-600 to-vivid-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-electric-600/20 transition hover:brightness-110 disabled:opacity-60"
+              className="w-full rounded-xl bg-[#b8f550] px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-md transition hover:brightness-110 disabled:opacity-60"
             >
               {submitting
                 ? 'Please wait...'
@@ -330,25 +330,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             </button>
           </form>
 
-          <div className="mt-4 rounded-xl border border-electric-100 bg-electric-50/70 p-3.5">
+          <div className="mt-4 rounded-xl border border-[#35c8e8]/25 bg-[#172033] p-3.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-electric-700">
-                <Sparkles className="h-4 w-4 shrink-0 text-vivid-600" />
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#35c8e8]">
+                <Sparkles className="h-4 w-4 shrink-0 text-[#b8f550]" />
                 <span>Quick Demo Account</span>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 border border-slate-200">
-                <ShieldCheck className="h-3 w-3 text-limeaccent-600" /> Standard Fan
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-[#111827] px-2 py-0.5 text-[11px] font-medium text-slate-300">
+                <ShieldCheck className="h-3 w-3 text-[#b8f550]" /> Standard Fan
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-600">
-              Email: <code className="font-mono text-slate-800">fan@krikbuzz.live</code> · Pass:{' '}
-              <code className="font-mono text-slate-800">CricketDemo2026!</code>
+            <p className="mt-1 text-xs text-slate-400">
+              Email: <code className="font-mono text-slate-200">fan@krikbuzz.live</code> · Pass:{' '}
+              <code className="font-mono text-slate-200">CricketDemo2026!</code>
             </p>
             <button
               type="button"
               onClick={handleDemoLogin}
               disabled={submitting}
-              className="mt-2.5 w-full rounded-lg border border-electric-200 bg-white px-3 py-2 text-xs font-bold text-electric-700 transition hover:bg-electric-100/70 disabled:opacity-60"
+              className="mt-2.5 w-full rounded-lg border border-[#35c8e8]/40 bg-[#111827] px-3 py-2 text-xs font-bold text-[#35c8e8] transition hover:bg-white/5 disabled:opacity-60"
             >
               One-Click Demo Fan Sign In
             </button>

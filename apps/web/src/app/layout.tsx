@@ -16,15 +16,15 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: 'Krikbuzz Live | Real-Time Cricket Match Centre',
+  title: 'Krikbuzz Live | Pro Cricket Match Centre',
   description:
-    'Follow live ball-by-ball cricket action, make real-time predictions, climb the leaderboard, chat with fans, and ask the AI Match Assistant.',
+    'Follow live ball-by-ball cricket action with CREX-grade live analytics, wagon wheels, pitch maps, win probability, predictions, fan chat, and AI match intelligence.',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#2563eb',
+  themeColor: '#080d18',
 };
 
 export default function RootLayout({
@@ -34,10 +34,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${plusJakarta.variable} ${spaceGrotesk.variable}`}>
-      <body className="font-sans antialiased selection:bg-electric-100 selection:text-electric-700">
+      <body className="font-sans antialiased selection:bg-[#b8f550]/25 selection:text-[#b8f550]">
         <a
           href="#main-content"
-          className="visually-hidden focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-electric-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+          className="visually-hidden focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-[#b8f550] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-slate-950 focus:shadow-lg"
         >
           Skip to main content
         </a>

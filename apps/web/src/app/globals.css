@@ -3,23 +3,26 @@
 @tailwind utilities;
 
 :root {
-  --kb-canvas: #f6f8fc;
-  --kb-surface: #ffffff;
-  --kb-electric: #2563eb;
-  --kb-purple: #7c3aed;
-  --kb-lime: #84cc16;
-  --kb-navy: #0b1b3a;
+  --kb-bg: #080d18;
+  --kb-surface: #111827;
+  --kb-surface-2: #172033;
+  --kb-lime: #b8f550;
+  --kb-cyan: #35c8e8;
+  --kb-text: #f8fafc;
+  --kb-muted: #94a3b8;
 }
 
 html {
   scroll-behavior: smooth;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body {
-  background-color: #f3f6fb;
-  background-image: linear-gradient(180deg, #eaf0fa 0%, #f3f6fb 260px);
-  color: #0f172a;
+  background-color: var(--kb-bg);
+  background-image:
+    radial-gradient(circle at 18% 0%, rgba(53, 200, 232, 0.08), transparent 38%),
+    radial-gradient(circle at 82% 0%, rgba(184, 245, 80, 0.06), transparent 34%);
+  color: var(--kb-text);
   min-height: 100dvh;
   overflow-x: clip;
 }
@@ -28,13 +31,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Accessible focus ring using :focus-visible */
 :where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2.5px solid #2563eb;
+  outline: 2.5px solid #b8f550;
   outline-offset: 2px;
 }
 
-/* Tasteful broadcast animations — strictly opt-in when motion is not reduced */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes kb-ball-pop {
     0% {
@@ -49,37 +50,37 @@ body {
 
   @keyframes kb-boundary-flash {
     0% {
-      box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35);
+      box-shadow: 0 0 0 0 rgba(53, 200, 232, 0.38);
     }
     70% {
-      box-shadow: 0 0 0 12px rgba(37, 99, 235, 0);
+      box-shadow: 0 0 0 14px rgba(53, 200, 232, 0);
     }
     100% {
-      box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+      box-shadow: 0 0 0 0 rgba(53, 200, 232, 0);
     }
   }
 
   @keyframes kb-six-flash {
     0% {
-      box-shadow: 0 0 0 0 rgba(132, 204, 22, 0.45);
+      box-shadow: 0 0 0 0 rgba(184, 245, 80, 0.45);
     }
     70% {
-      box-shadow: 0 0 0 14px rgba(132, 204, 22, 0);
+      box-shadow: 0 0 0 16px rgba(184, 245, 80, 0);
     }
     100% {
-      box-shadow: 0 0 0 0 rgba(132, 204, 22, 0);
+      box-shadow: 0 0 0 0 rgba(184, 245, 80, 0);
     }
   }
 
   @keyframes kb-wicket-flash {
     0% {
-      box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45);
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5);
     }
     70% {
-      box-shadow: 0 0 0 14px rgba(225, 29, 72, 0);
+      box-shadow: 0 0 0 16px rgba(239, 68, 68, 0);
     }
     100% {
-      box-shadow: 0 0 0 0 rgba(225, 29, 72, 0);
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
     }
   }
 
@@ -89,13 +90,13 @@ body {
       transform: scale(1);
     }
     50% {
-      opacity: 0.45;
+      opacity: 0.4;
       transform: scale(1.25);
     }
   }
 
   .animate-ball-pop {
-    animation: kb-ball-pop 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: kb-ball-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .animate-boundary-ring {
@@ -115,7 +116,6 @@ body {
   }
 }
 
-/* Hide scrollbars cleanly for horizontal tab scrollers while preserving scrollability */
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

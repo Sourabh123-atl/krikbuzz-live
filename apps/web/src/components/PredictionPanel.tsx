@@ -54,7 +54,6 @@ export function PredictionPanel({
     }
   };
 
-  // Deduplicate: keep at most 1 latest NEXT_DELIVERY, 1 NEXT_OVER, 1 MATCH_WINNER for compact match centre display
   const activeKinds = ['NEXT_DELIVERY', 'NEXT_OVER', 'MATCH_WINNER'] as const;
   const featuredWindows: PredictionWindowDTO[] = [];
   for (const kind of activeKinds) {
@@ -68,18 +67,18 @@ export function PredictionPanel({
   return (
     <section
       aria-label="Live Predictions"
-      className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5"
+      className="rounded-2xl border border-white/10 bg-[#111827] p-4 text-slate-100 shadow-lg sm:p-5"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-vivid-100 text-vivid-700">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#b8f550]/15 text-[#b8f550]">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="font-display text-base font-bold text-slate-900">
-              Live Predictions
+            <h2 className="font-display text-base font-bold text-slate-100">
+              Prediction Centre
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               Points-only fan league · Server-settled
             </p>
           </div>
@@ -88,7 +87,7 @@ export function PredictionPanel({
           <button
             type="button"
             onClick={() => openAuthModal('login')}
-            className="rounded-xl bg-electric-50 px-3 py-1.5 text-xs font-bold text-electric-700 hover:bg-electric-100"
+            className="rounded-lg bg-[#b8f550] px-3 py-1.5 text-xs font-extrabold text-slate-950 hover:brightness-110"
           >
             Sign in to play
           </button>
@@ -98,15 +97,15 @@ export function PredictionPanel({
       {errorMsg && (
         <div
           role="alert"
-          className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700"
+          className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300"
         >
           {errorMsg}
         </div>
       )}
 
-      <div className="mt-4 space-y-3.5">
+      <div className="mt-4 space-y-3">
         {featuredWindows.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+          <div className="rounded-xl border border-dashed border-white/15 p-6 text-center text-xs text-slate-400">
             Prediction windows are initializing for the next delivery…
           </div>
         ) : (
@@ -121,34 +120,34 @@ export function PredictionPanel({
             return (
               <div
                 key={win.id}
-                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
+                className="rounded-xl border border-white/10 bg-[#172033] p-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-slate-900">{win.title}</h3>
+                  <h3 className="text-sm font-bold text-slate-100">{win.title}</h3>
                   {win.status === 'OPEN' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-limeaccent-100 px-2.5 py-0.5 text-[11px] font-bold text-limeaccent-700">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#b8f550]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#b8f550]">
                       <Clock className="h-3 w-3" aria-hidden="true" />
                       {ballsUntilLock !== null
                         ? `Locks in ${ballsUntilLock} ball${ballsUntilLock === 1 ? '' : 's'}`
                         : 'Open'}
                     </span>
                   ) : win.status === 'LOCKED' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
                       <Lock className="h-3 w-3" aria-hidden="true" />
                       Locked
                     </span>
                   ) : win.status === 'SETTLED' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-electric-100 px-2.5 py-0.5 text-[11px] font-bold text-electric-700">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#35c8e8]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#35c8e8]">
                       Settled
                     </span>
                   ) : (
-                    <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-slate-400">
                       Expired
                     </span>
                   )}
                 </div>
 
-                <p className="mt-1 text-xs text-slate-600">{win.description}</p>
+                <p className="mt-1 text-xs text-slate-400">{win.description}</p>
 
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   {win.options.map((opt) => {
@@ -158,15 +157,17 @@ export function PredictionPanel({
                       win.status !== 'OPEN' || Boolean(pickedKey) || submittingId === win.id;
 
                     let cardStyle =
-                      'border-slate-200 bg-white text-slate-800 hover:border-electric-400 hover:bg-electric-50/50';
+                      'border-white/10 bg-[#111827] text-slate-200 hover:border-[#35c8e8]/60 hover:bg-[#080d18]';
                     if (isPicked && pickStatus === 'CORRECT') {
-                      cardStyle = 'border-limeaccent-600 bg-limeaccent-100 text-limeaccent-700 ring-1 ring-limeaccent-600';
+                      cardStyle =
+                        'border-[#b8f550] bg-[#b8f550]/15 text-[#b8f550] ring-1 ring-[#b8f550]';
                     } else if (isPicked && pickStatus === 'INCORRECT') {
-                      cardStyle = 'border-rose-400 bg-rose-50 text-rose-800';
+                      cardStyle = 'border-rose-500/50 bg-rose-500/15 text-rose-300';
                     } else if (isPicked) {
-                      cardStyle = 'border-electric-600 bg-electric-50 text-electric-700 ring-1 ring-electric-600';
+                      cardStyle =
+                        'border-[#35c8e8] bg-[#35c8e8]/15 text-[#35c8e8] ring-1 ring-[#35c8e8]';
                     } else if (isWinner) {
-                      cardStyle = 'border-limeaccent-500 bg-limeaccent-100/40 text-slate-900';
+                      cardStyle = 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300';
                     }
 
                     return (
@@ -175,7 +176,7 @@ export function PredictionPanel({
                         type="button"
                         disabled={disabled}
                         onClick={() => void handlePick(win, opt.key)}
-                        className={`flex min-h-[46px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-80 ${cardStyle}`}
+                        className={`flex min-h-[46px] flex-col items-start justify-center rounded-lg border px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-80 ${cardStyle}`}
                       >
                         <span className="text-xs font-bold leading-snug">{opt.label}</span>
                         <span className="mt-0.5 text-[11px] font-semibold opacity-80 tabular-nums">
@@ -191,19 +192,19 @@ export function PredictionPanel({
                 {win.userPick && (
                   <div className="mt-2.5 flex items-center gap-1.5 text-xs font-bold">
                     {win.userPick.status === 'CORRECT' ? (
-                      <span className="inline-flex items-center gap-1 text-limeaccent-700">
+                      <span className="inline-flex items-center gap-1 text-[#b8f550]">
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                         Correct! +{win.userPick.pointsAwarded} points awarded
                       </span>
                     ) : win.userPick.status === 'INCORRECT' ? (
-                      <span className="inline-flex items-center gap-1 text-rose-700">
+                      <span className="inline-flex items-center gap-1 text-rose-400">
                         <XCircle className="h-4 w-4" aria-hidden="true" />
                         Missed this one — next window ready!
                       </span>
                     ) : win.userPick.status === 'EXPIRED' ? (
-                      <span className="text-slate-500">Window expired</span>
+                      <span className="text-slate-400">Window expired</span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-electric-700">
+                      <span className="inline-flex items-center gap-1 text-[#35c8e8]">
                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                         Locked in — awaiting result
                       </span>

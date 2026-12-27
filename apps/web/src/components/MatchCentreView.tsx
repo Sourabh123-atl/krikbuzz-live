@@ -38,39 +38,39 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
   const latestBall = balls[0] ?? null;
 
   return (
-    <div className="min-h-dvh pb-20 md:pb-10">
+    <div className="min-h-dvh pb-20 text-slate-100 md:pb-10">
       <Navbar connectionState={connectionState} latencyMs={latencyMs} />
 
-      <main id="main-content" className="mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-6">
+      <main id="main-content" className="mx-auto max-w-[1400px] px-3 pt-4 sm:px-6 sm:pt-5">
         {loading && !snapshot ? (
           <div className="space-y-4">
-            <div className="h-56 animate-pulse rounded-3xl bg-slate-200/80" />
+            <div className="h-56 animate-pulse rounded-2xl bg-[#111827]" />
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <div className="h-80 animate-pulse rounded-3xl bg-slate-200/80 lg:col-span-7" />
-              <div className="h-80 animate-pulse rounded-3xl bg-slate-200/80 lg:col-span-5" />
+              <div className="h-80 animate-pulse rounded-2xl bg-[#111827] lg:col-span-7" />
+              <div className="h-80 animate-pulse rounded-2xl bg-[#111827] lg:col-span-5" />
             </div>
           </div>
         ) : error && !snapshot ? (
           <div
             role="alert"
-            className="rounded-3xl border border-rose-200 bg-white p-8 text-center shadow-sm"
+            className="rounded-2xl border border-rose-500/30 bg-[#111827] p-8 text-center shadow-lg"
           >
-            <AlertCircle className="mx-auto h-10 w-10 text-rose-600" aria-hidden="true" />
-            <h1 className="mt-3 font-display text-lg font-bold text-slate-900">
+            <AlertCircle className="mx-auto h-10 w-10 text-rose-400" aria-hidden="true" />
+            <h1 className="mt-3 font-display text-lg font-bold text-slate-100">
               Unable to connect to Krikbuzz Live API
             </h1>
-            <p className="mt-1 text-sm text-slate-600">{error}</p>
+            <p className="mt-1 text-sm text-slate-400">{error}</p>
             <button
               type="button"
               onClick={() => void reload()}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-electric-600 px-4 py-2 text-sm font-bold text-white hover:bg-electric-700"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#b8f550] px-4 py-2 text-sm font-extrabold text-slate-950 hover:brightness-110"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Retry Connection
             </button>
           </div>
         ) : snapshot ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <ScoreboardHero
               snapshot={snapshot}
               connectionState={connectionState}
@@ -99,39 +99,39 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
                 : 0;
               return (
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm">
+                  <div className="rounded-xl border border-white/10 bg-[#111827] px-3.5 py-2.5">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Top Batter
                     </div>
-                    <div className="mt-0.5 truncate text-xs font-extrabold text-slate-900 sm:text-sm">
+                    <div className="mt-0.5 truncate text-xs font-extrabold text-slate-100 sm:text-sm">
                       {topBatter && topBatter.ballsFaced > 0
                         ? `${topBatter.shortName} · ${topBatter.runs} (${topBatter.ballsFaced})`
                         : 'Opening Stand'}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm">
+                  <div className="rounded-xl border border-white/10 bg-[#111827] px-3.5 py-2.5">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Lead Bowler
                     </div>
-                    <div className="mt-0.5 truncate text-xs font-extrabold text-slate-900 sm:text-sm">
+                    <div className="mt-0.5 truncate text-xs font-extrabold text-slate-100 sm:text-sm">
                       {bestBowler && bestBowler.oversBowledBalls > 0
                         ? `${bestBowler.shortName} · ${bestBowler.wicketsTaken}/${bestBowler.runsConceded}`
                         : 'Opening Spell'}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm">
+                  <div className="rounded-xl border border-white/10 bg-[#111827] px-3.5 py-2.5">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Innings Boundaries
                     </div>
-                    <div className="mt-0.5 text-xs font-extrabold text-electric-700 tabular-nums sm:text-sm">
+                    <div className="mt-0.5 text-xs font-extrabold text-[#35c8e8] tabular-nums sm:text-sm">
                       {innFours}×4 · {innSixes}×6
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-limeaccent-500/30 bg-limeaccent-100/40 px-3.5 py-2.5 shadow-sm">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-limeaccent-700">
+                  <div className="rounded-xl border border-[#b8f550]/25 bg-[#172033] px-3.5 py-2.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#b8f550]">
                       Autonomous Feed
                     </div>
-                    <div className="mt-0.5 truncate text-xs font-extrabold text-slate-900 sm:text-sm">
+                    <div className="mt-0.5 truncate text-xs font-extrabold text-slate-100 sm:text-sm">
                       1 ball / 2s · Auto-Replay
                     </div>
                   </div>
@@ -144,7 +144,7 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
               <div
                 role="tablist"
                 aria-label="Mobile match centre sections"
-                className="no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm"
+                className="no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#111827] p-1.5"
               >
                 {[
                   { id: 'feed', label: 'Ball Feed', icon: Radio },
@@ -162,10 +162,10 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
                       role="tab"
                       aria-selected={selected}
                       onClick={() => setMobileSection(tab.id as MobileSection)}
-                      className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                      className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                         selected
-                          ? 'bg-gradient-to-r from-electric-600 to-vivid-600 text-white shadow-sm'
-                          : 'text-slate-600 hover:bg-slate-100'
+                          ? 'bg-[#b8f550] text-slate-950'
+                          : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -176,9 +176,8 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
               </div>
             </div>
 
-            {/* Desktop 2-column Broadcast Layout & Mobile Conditional Sections */}
+            {/* Desktop Broadcast Grid */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-              {/* Left / Main Column */}
               <div className="space-y-5 lg:col-span-7">
                 <div className={mobileSection === 'ask' ? 'block' : 'hidden lg:block'}>
                   <AskMatchPanel matchId={matchId} />
@@ -195,7 +194,6 @@ export function MatchCentreView({ matchId = 'demo' }: { matchId?: string }) {
                 </div>
               </div>
 
-              {/* Right Column: Predictions, Fan Chat, Leaderboard */}
               <aside className="space-y-5 lg:col-span-5" aria-label="Match Interactive Panels">
                 <div className={mobileSection === 'predict' ? 'block' : 'hidden lg:block'}>
                   <PredictionPanel
